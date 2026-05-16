@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Introduction — Self-Supervised Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+            colors: {
+              ink: "#1a1a2e",
+              surface: "#f8f9fc",
+              muted: "#64748b",
+              c1: "#462C7D",
+              c2: "#831C91",
+              c3: "#D552A3",
+              c4: "#FF70BF",
+            },
+          },
+        },
+      };
+    </script>
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [["$", "$"]],
+          displayMath: [["$$", "$$"]],
+        },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css">
+  </head>
+  <body class="bg-surface text-ink font-sans antialiased">
+    <article class="max-w-3xl mx-auto px-6 py-20">
+      <!-- Back link -->
+      <a
+        href="../index.html"
+        class="text-sm text-muted hover:text-c2 transition-colors"
+        >&larr; Back to syllabus</a
+      >
+
+      <!-- Title -->
+      <header class="mt-8 mb-16">
+        <p class="text-sm text-c3 font-medium uppercase tracking-widest mb-3">
+          Self-Supervised Learning
+        </p>
+        <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-4">
+          Introduction
+        </h1>
+        <p class="text-lg text-muted leading-relaxed">
+          How can a model learn without labels?
+        </p>
+      </header>
+
+      <!-- Content -->
+      <div class="space-y-12 text-gray-700 leading-relaxed text-[17px]">
+        <section>
+          <h2 class="text-2xl font-semibold text-ink mb-4">
+            The Core Intution
+          </h2>
+          <p>
+            Rather than mapping inputs to fixed class labels, contrstive
+            learning shapes
+            <strong>representation space</strong> directly:
+          </p>
+          <ul class="mt-4 space-y-2 ml-4 list-disc">
+            <li><span class="hl-c1">Pull Together</span></li>
+            <li>Push Apart</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-ink mb-4">
+            Section with Equation
+          </h2>
+          <p>Some text leading into a display equation:</p>
+          <div class="my-6 py-4 text-center">
+            $$\mathcal{L} = \sum_{i=1}^{N} f(x_i)$$
+          </div>
+          <p>Explanation after the equation.</p>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-ink mb-4">
+            Section with List
+          </h2>
+          <p>Introductory text:</p>
+          <ul class="mt-4 space-y-2 ml-4">
+            <li>First item</li>
+            <li>Second item</li>
+            <li>Third item</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-ink mb-4">
+            Section with Figure
+          </h2>
+          <p>Text referencing the figure below:</p>
+          <figure class="my-8">
+            <img
+              src="../figures/build/FIGURE_NAME.svg"
+              alt="FIGURE_ALT"
+              class="w-full max-w-lg mx-auto"
+            />
+            <figcaption class="text-center text-sm text-muted mt-3">
+              Figure caption.
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <!-- Navigation -->
+      <nav
+        class="mt-20 pt-8 border-t border-gray-200 flex justify-between text-sm"
+      >
+        <a
+          href="PREV_TOPIC.html"
+          class="text-muted hover:text-c2 transition-colors"
+          >&larr; PREV_TITLE</a
+        >
+        <a
+          href="NEXT_TOPIC.html"
+          class="text-muted hover:text-c2 transition-colors"
+          >NEXT_TITLE &rarr;</a
+        >
+      </nav>
+    </article>
+  </body>
+</html>

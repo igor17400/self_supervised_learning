@@ -1,0 +1,34 @@
+/* Highlight markers */
+.hl-c1 {
+  background: linear-gradient(180deg, transparent 10%, rgba(70, 44, 125, 0.18) 40%, rgba(70, 44, 125, 0.18) 85%, transparent 85%) !important;
+  padding: 0.05em 0.15em !important;
+}
+.hl-c2 {
+  background: linear-gradient(180deg, transparent 10%, rgba(131, 28, 145, 0.18) 40%, rgba(131, 28, 145, 0.18) 85%, transparent 85%) !important;
+  padding: 0.05em 0.15em !important;
+}
+.hl-c3 {
+  background: linear-gradient(180deg, transparent 10%, rgba(213, 82, 163, 0.18) 40%, rgba(213, 82, 163, 0.18) 85%, transparent 85%) !important;
+  padding: 0.05em 0.15em !important;
+}
+.hl-c4 {
+  background: linear-gradient(180deg, transparent 10%, rgba(255, 112, 191, 0.18) 40%, rgba(255, 112, 191, 0.18) 85%, transparent 85%) !important;
+  padding: 0.05em 0.15em !important;
+}
+
+/* Cover */
+.gradient-bg {
+  background: linear-gradient(135deg, #462c7d 0%, #831c91 40%, #d552a3 75%, #ff70bf 100%);
+}
+.cover-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.glow-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.4;
+}

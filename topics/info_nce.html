@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfoNCE Loss — Self-Supervised Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        ink: '#1a1a2e',
+                        surface: '#f8f9fc',
+                        muted: '#64748b',
+                        c1: '#462C7D',
+                        c2: '#831C91',
+                        c3: '#D552A3',
+                        c4: '#FF70BF',
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+            },
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="bg-surface text-ink font-sans antialiased">
+
+    <article class="max-w-3xl mx-auto px-6 py-20">
+
+        <!-- Back link -->
+        <a href="../index.html" class="text-sm text-muted hover:text-c2 transition-colors">&larr; Back to syllabus</a>
+
+        <!-- Title -->
+        <header class="mt-8 mb-16">
+            <p class="text-sm text-c3 font-medium uppercase tracking-widest mb-3">Self-Supervised Learning</p>
+            <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-4">InfoNCE Loss</h1>
+            <p class="text-lg text-muted leading-relaxed">
+                A contrastive objective that learns representations by distinguishing positive pairs from negatives — no labels required.
+            </p>
+        </header>
+
+        <!-- Content -->
+        <div class="space-y-12 text-gray-700 leading-relaxed text-[17px]">
+
+            <!-- Intuition -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">Intuition</h2>
+                <p>
+                    Imagine you have a batch of images. For each image (the <strong>anchor</strong>), you create an augmented version of it (the <strong>positive</strong>). All other images in the batch serve as <strong>negatives</strong>.
+                </p>
+                <p class="mt-4">
+                    The goal: learn an encoder $f_\theta$ such that representations of the anchor and its positive are <em>close</em>, while representations of the anchor and negatives are <em>far apart</em>.
+                </p>
+                <p class="mt-4">
+                    InfoNCE frames this as a <strong>classification problem</strong>: given an anchor, identify the positive among $N-1$ negatives — a $(1\text{-out-of-}N)$ task.
+                </p>
+            </section>
+
+            <!-- Formal Definition -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">Formal Definition</h2>
+                <p>
+                    Let $q = f_\theta(x)$ be the query representation, $k^+ = f_\theta(x^+)$ the positive key, and $\{k_i^-\}_{i=1}^{K}$ the negative keys. The InfoNCE loss is:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(q \cdot k^+ / \tau)}{\exp(q \cdot k^+ / \tau) + \sum_{i=1}^{K} \exp(q \cdot k_i^- / \tau)}$$
+                </div>
+                <p>
+                    Equivalently, if we denote the full set of keys as $\{k_j\}_{j=0}^{K}$ where $k_0 = k^+$:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(\text{sim}(q, k_0) / \tau)}{\sum_{j=0}^{K} \exp(\text{sim}(q, k_j) / \tau)}$$
+                </div>
+                <p>
+                    where $\text{sim}(u, v) = \frac{u^\top v}{\|u\| \|v\|}$ is the cosine similarity and $\tau > 0$ is a temperature hyperparameter.
+                </p>
+            </section>
+
+            <!-- Numerator -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">The Numerator</h2>
+                <p>
+                    The term $\exp(q \cdot k^+ / \tau)$ measures the <strong>compatibility</strong> between the query and the positive key. The dot product $q \cdot k^+$ captures how aligned the two representations are in the embedding space.
+                </p>
+                <ul class="mt-4 space-y-2 ml-4">
+                    <li>When $q$ and $k^+$ point in the same direction: $q \cdot k^+ \to \|q\|\|k^+\|$ (large positive value)</li>
+                    <li>When orthogonal: $q \cdot k^+ \to 0$</li>
+                    <li>The $\exp(\cdot)$ ensures positivity and amplifies differences</li>
+                </ul>
+            </section>
+
+            <!-- Denominator -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">The Denominator</h2>
+                <p>
+                    The sum $\sum_{j=0}^{K} \exp(q \cdot k_j / \tau)$ is the <strong>partition function</strong> — it normalises the expression into a valid probability distribution. The resulting ratio is a softmax:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$p(k^+ | q) = \frac{\exp(q \cdot k^+ / \tau)}{\sum_{j=0}^{K} \exp(q \cdot k_j / \tau)}$$
+                </div>
+                <p>
+                    This is exactly the probability that the model assigns to the correct positive key among all candidates. More negatives $K$ make the task harder, leading to better representations.
+                </p>
+            </section>
+
+            <!-- Temperature -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">Temperature $\tau$</h2>
+                <p>
+                    The temperature controls the <strong>sharpness</strong> of the distribution over keys:
+                </p>
+                <ul class="mt-4 space-y-2 ml-4">
+                    <li><strong>$\tau \to 0$ (sharp):</strong> Distribution becomes one-hot. Model must be very confident. Hard negatives dominate the gradient.</li>
+                    <li><strong>$\tau \to \infty$ (uniform):</strong> All keys contribute equally. Loss becomes less discriminative. Learning signal is weak.</li>
+                </ul>
+                <p class="mt-4">
+                    Typical values: $\tau \in [0.05, 0.5]$. SimCLR uses $\tau = 0.5$; MoCo uses $\tau = 0.07$.
+                </p>
+            </section>
+
+            <!-- Negative Log -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">The Negative Log</h2>
+                <p>
+                    The $-\log$ converts the softmax probability into a cross-entropy loss:
+                </p>
+                <ul class="mt-4 space-y-2 ml-4">
+                    <li>When $p(k^+ | q) \to 1$ (perfect classification): $\mathcal{L} \to 0$</li>
+                    <li>When $p(k^+ | q) \to 0$ (complete failure): $\mathcal{L} \to \infty$</li>
+                </ul>
+            </section>
+
+            <!-- Gradient -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">Gradient Analysis</h2>
+                <p>
+                    The gradient with respect to the query $q$:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$\frac{\partial \mathcal{L}}{\partial q} = -\frac{1}{\tau}\left(k^+ - \sum_{j=0}^{K} p_j \cdot k_j \right)$$
+                </div>
+                <p>
+                    where $p_j = \text{softmax}(q \cdot k_j / \tau)$.
+                </p>
+                <p class="mt-4">
+                    The gradient pushes $q$ towards $k^+$ and away from the weighted average of all keys. Hard negatives (high $p_j$ for $j \neq 0$) dominate the repulsion — the model learns most from its mistakes.
+                </p>
+                <p class="mt-4">
+                    For a negative key $k_i^-$:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$\frac{\partial \mathcal{L}}{\partial k_i^-} = \frac{p_i}{\tau} \cdot q$$
+                </div>
+                <p>
+                    Only negatives that the model confuses with the positive receive a meaningful gradient signal.
+                </p>
+            </section>
+
+            <!-- Mutual Information -->
+            <section>
+                <h2 class="text-2xl font-semibold text-ink mb-4">Connection to Mutual Information</h2>
+                <p>
+                    The name "InfoNCE" comes from Noise-Contrastive Estimation applied to mutual information. The key theoretical result:
+                </p>
+                <div class="my-6 py-4 text-center">
+                    $$I(X; Y) \geq \log(K+1) - \mathcal{L}_{\text{InfoNCE}}$$
+                </div>
+                <p>
+                    Minimising InfoNCE maximises a lower bound on the mutual information $I(X; Y)$ between anchor and positive views. The bound is capped at $\log(K+1)$, motivating large batch sizes.
+                </p>
+                <p class="mt-4">
+                    As $K \to \infty$ the bound becomes tight and the estimator recovers the true mutual information.
+                </p>
+            </section>
+
+            <!-- Key Takeaways -->
+            <section class="border-t border-gray-200 pt-12">
+                <h2 class="text-2xl font-semibold text-ink mb-4">Key Takeaways</h2>
+                <ol class="space-y-3 ml-4 list-decimal">
+                    <li>InfoNCE is a softmax cross-entropy over similarity scores — classify the positive among negatives.</li>
+                    <li>Temperature $\tau$ controls the sharpness of the distribution and which negatives matter most.</li>
+                    <li>The gradient is dominated by hard negatives — samples the model currently confuses with positives.</li>
+                    <li>Minimising InfoNCE maximises a lower bound on mutual information, bounded by $\log(K+1)$.</li>
+                </ol>
+            </section>
+
+        </div>
+
+        <!-- Navigation -->
+        <nav class="mt-20 pt-8 border-t border-gray-200 flex justify-between text-sm">
+            <a href="../index.html" class="text-muted hover:text-c2 transition-colors">&larr; Syllabus</a>
+            <span class="text-muted/50">Next: SimCLR (coming soon)</span>
+        </nav>
+
+    </article>
+
+</body>
+</html>
