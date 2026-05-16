@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Supervised Learning — InfoNCE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        ink: '#1a1a2e',
+                        surface: '#f8f9fc',
+                        muted: '#64748b',
+                        c1: '#462C7D',
+                        c2: '#831C91',
+                        c3: '#D552A3',
+                        c4: '#FF70BF',
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+            },
+            chtml: {
+                scale: 1.05,
+            }
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        [x-cloak] { display: none !important; }
+        .math-block {
+            overflow-x: auto;
+            padding: 1.5rem;
+        }
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+            opacity: 0;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #462C7D, #D552A3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #462C7D 0%, #831C91 40%, #D552A3 75%, #FF70BF 100%);
+        }
+        .gradient-border {
+            border-image: linear-gradient(135deg, #462C7D, #D552A3) 1;
+        }
+        .cover-grid {
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+        .glow-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body class="bg-surface text-ink font-sans antialiased">
+
+    <!-- Cover -->
+    <section class="relative min-h-screen flex items-center justify-center overflow-hidden gradient-bg cover-grid">
+        <!-- Glowing orbs -->
+        <div class="glow-orb w-96 h-96 bg-c4 top-10 -left-20" style="position:absolute;"></div>
+        <div class="glow-orb w-80 h-80 bg-c1 bottom-10 right-10" style="position:absolute;"></div>
+        <div class="glow-orb w-64 h-64 bg-c3 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style="position:absolute;"></div>
+
+        <div class="relative z-10 text-center px-6 max-w-3xl mx-auto">
+            <p class="text-c4 text-sm font-medium tracking-widest uppercase mb-6">Self-Supervised Learning</p>
+            <h1 class="text-5xl md:text-7xl font-bold text-black leading-tight mb-6">
+                Learning by Comparison
+            </h1>
+            <p class="text-lg md:text-xl text-black/70 leading-relaxed max-w-2xl mx-auto mb-12">
+                Teach the model what makes two examples similar <br>(and what makes them different)<br>without ever looking at the labels.
+            </p>
+
+            <!-- Syllabus button -->
+            <div x-data="{ showSyllabus: false }" class="relative inline-block">
+                <button @click="showSyllabus = !showSyllabus"
+                        class="group inline-flex items-center gap-3 bg-black/5 backdrop-blur-sm border border-white/20 text-black px-8 py-4 rounded-full text-base font-medium hover:bg-white/20 transition-all">
+                    <span>Explore Syllabus</span>
+                    <svg :class="showSyllabus ? 'rotate-180' : ''" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+
+                <!-- Syllabus dropdown -->
+                <div x-show="showSyllabus" x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 translate-y-2"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-2"
+                     x-cloak
+                     class="absolute left-1/2 -translate-x-1/2 mt-4 w-80 bg-black/80 backdrop-blur-xl border border-black/20 rounded-2xl p-2 shadow-2xl">
+                    <a href="#infonce" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 transition-colors text-left">
+                        <span class="w-7 h-7 rounded-lg bg-c4/20 flex items-center justify-center text-c4 text-xs font-bold shrink-0">1</span>
+                        <div>
+                            <p class="text-white text-sm font-medium">InfoNCE Loss</p>
+                            <p class="text-white/60 text-xs">Contrastive objective & mutual information</p>
+                        </div>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 transition-colors text-left opacity-50 pointer-events-none">
+                        <span class="w-7 h-7 rounded-lg bg-c3/20 flex items-center justify-center text-c3 text-xs font-bold shrink-0">2</span>
+                        <div>
+                            <p class="text-white text-sm font-medium">SimCLR</p>
+                            <p class="text-white/60 text-xs">Simple framework for contrastive learning</p>
+                        </div>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 transition-colors text-left opacity-50 pointer-events-none">
+                        <span class="w-7 h-7 rounded-lg bg-c2/20 flex items-center justify-center text-c2 text-xs font-bold shrink-0">3</span>
+                        <div>
+                            <p class="text-white text-sm font-medium">MoCo</p>
+                            <p class="text-white/60 text-xs">Momentum contrast & queue mechanics</p>
+                        </div>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-black/20 transition-colors text-left opacity-50 pointer-events-none">
+                        <span class="w-7 h-7 rounded-lg bg-c1/20 flex items-center justify-center text-c1 text-xs font-bold shrink-0">4</span>
+                        <div>
+                            <p class="text-white text-sm font-medium">BYOL & Beyond</p>
+                            <p class="text-white/60 text-xs">Non-contrastive self-supervised methods</p>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scroll indicator -->
+        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-white/40 animate-bounce">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+            </svg>
+        </div>
+    </section>
+
+    <!-- Navigation (sticky after cover) -->
+    <nav class="sticky top-0 w-full bg-white/80 backdrop-blur-md border-b border-gray-100 z-50">
+        <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="#" class="text-sm font-semibold tracking-tight">SSL <span class="text-c2">Explained</span></a>
+            <div class="flex gap-6 text-sm text-muted">
+                <a href="#intuition" class="hover:text-c2 transition-colors">Intuition</a>
+                <a href="#formulation" class="hover:text-c2 transition-colors">Formulation</a>
+                <a href="#breakdown" class="hover:text-c2 transition-colors">Breakdown</a>
+                <a href="#gradient" class="hover:text-c2 transition-colors">Gradient</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- InfoNCE Section Header -->
+    <header id="infonce" class="pt-20 pb-12 px-6">
+        <div class="max-w-4xl mx-auto">
+            <p class="text-sm font-medium text-c2 mb-4 tracking-wide uppercase">Chapter 1</p>
+            <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-6">
+                <span class="gradient-text">InfoNCE Loss</span>
+            </h1>
+            <p class="text-lg text-muted max-w-2xl leading-relaxed">
+                A contrastive objective that learns representations by distinguishing positive pairs from negatives — no labels required.
+            </p>
+            <div class="mt-8 flex items-center gap-4 text-sm text-muted">
+                <span class="inline-flex items-center gap-1.5 bg-purple-50 text-c1 px-3 py-1 rounded-full font-medium">
+                    Contrastive Learning
+                </span>
+                <span class="inline-flex items-center gap-1.5 bg-pink-50 text-c3 px-3 py-1 rounded-full font-medium">
+                    Representation Learning
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-6 pb-24">
+        <div class="max-w-4xl mx-auto space-y-20">
+
+            <!-- Section: Intuition -->
+            <section id="intuition" x-data="{ open: true }">
+                <div class="flex items-center gap-3 mb-6 cursor-pointer" @click="open = !open">
+                    <div class="w-8 h-8 rounded-lg bg-c1/10 flex items-center justify-center">
+                        <span class="text-c2 font-semibold text-sm">1</span>
+                    </div>
+                    <h2 class="text-2xl font-semibold">Intuition</h2>
+                    <svg :class="open ? 'rotate-180' : ''" class="w-5 h-5 text-muted transition-transform ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+                <div x-show="open" x-transition x-cloak class="pl-11 space-y-4 text-gray-700 leading-relaxed">
+                    <p>
+                        Imagine you have a batch of images. For each image (the <strong>anchor</strong>), you create an augmented version of it (the <strong>positive</strong>). All other images in the batch serve as <strong>negatives</strong>.
+                    </p>
+                    <p>
+                        The goal: learn an encoder $f_\theta$ such that representations of the anchor and its positive are <em>close</em>, while representations of the anchor and negatives are <em>far apart</em>.
+                    </p>
+                    <p>
+                        InfoNCE frames this as a <strong>classification problem</strong>: given an anchor, identify the positive among $N-1$ negatives — a $(1\text{-out-of-}N)$ task.
+                    </p>
+
+                    <!-- Visual diagram -->
+                    <div class="mt-8 bg-white rounded-2xl border border-gray-100 p-8 shadow-sm">
+                        <div class="flex flex-col md:flex-row items-center justify-center gap-8">
+                            <!-- Anchor -->
+                            <div class="text-center">
+                                <div class="w-16 h-16 rounded-xl bg-purple-100 border-2 border-c1 flex items-center justify-center mb-2">
+                                    <span class="text-c2 font-bold">x</span>
+                                </div>
+                                <span class="text-xs text-muted">Anchor</span>
+                            </div>
+
+                            <!-- Arrow -->
+                            <div class="hidden md:block text-muted">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                                </svg>
+                            </div>
+
+                            <!-- Positive -->
+                            <div class="text-center">
+                                <div class="w-16 h-16 rounded-xl bg-green-50 border-2 border-green-400 flex items-center justify-center mb-2">
+                                    <span class="text-green-600 font-bold">x⁺</span>
+                                </div>
+                                <span class="text-xs text-green-600 font-medium">Positive (close)</span>
+                            </div>
+
+                            <!-- Separator -->
+                            <div class="hidden md:block w-px h-12 bg-gray-200"></div>
+
+                            <!-- Negatives -->
+                            <div class="flex gap-2">
+                                <div class="text-center">
+                                    <div class="w-12 h-12 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center mb-2">
+                                        <span class="text-red-400 text-sm font-bold">x⁻₁</span>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="w-12 h-12 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center mb-2">
+                                        <span class="text-red-400 text-sm font-bold">x⁻₂</span>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="w-12 h-12 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center mb-2">
+                                        <span class="text-red-400 text-sm font-bold">...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-center text-xs text-muted mt-6">Pull the positive close, push the negatives away.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section: Formal Definition -->
+            <section id="formulation" x-data="{ open: true }">
+                <div class="flex items-center gap-3 mb-6 cursor-pointer" @click="open = !open">
+                    <div class="w-8 h-8 rounded-lg bg-c1/10 flex items-center justify-center">
+                        <span class="text-c2 font-semibold text-sm">2</span>
+                    </div>
+                    <h2 class="text-2xl font-semibold">Formal Definition</h2>
+                    <svg :class="open ? 'rotate-180' : ''" class="w-5 h-5 text-muted transition-transform ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+                <div x-show="open" x-transition x-cloak class="pl-11 space-y-6 text-gray-700 leading-relaxed">
+                    <p>
+                        Let $q = f_\theta(x)$ be the query representation, $k^+ = f_\theta(x^+)$ the positive key, and $\{k_i^-\}_{i=1}^{K}$ the negative keys. The <strong>InfoNCE loss</strong> is:
+                    </p>
+
+                    <!-- Main equation -->
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm math-block">
+                        <div class="text-center">
+                            $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(q \cdot k^+ / \tau)}{\exp(q \cdot k^+ / \tau) + \sum_{i=1}^{K} \exp(q \cdot k_i^- / \tau)}$$
+                        </div>
+                    </div>
+
+                    <p>
+                        Equivalently, if we denote the full set of keys as $\{k_j\}_{j=0}^{K}$ where $k_0 = k^+$:
+                    </p>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm math-block">
+                        <div class="text-center">
+                            $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(\text{sim}(q, k_0) / \tau)}{\sum_{j=0}^{K} \exp(\text{sim}(q, k_j) / \tau)}$$
+                        </div>
+                    </div>
+
+                    <p>
+                        where $\text{sim}(u, v) = \frac{u^\top v}{\|u\| \|v\|}$ is the cosine similarity and $\tau > 0$ is a <strong>temperature</strong> hyperparameter.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Section: Term-by-term Breakdown -->
+            <section id="breakdown" x-data="{ open: true, activeTerm: 'numerator' }">
+                <div class="flex items-center gap-3 mb-6 cursor-pointer" @click="open = !open">
+                    <div class="w-8 h-8 rounded-lg bg-c1/10 flex items-center justify-center">
+                        <span class="text-c2 font-semibold text-sm">3</span>
+                    </div>
+                    <h2 class="text-2xl font-semibold">Term-by-Term Breakdown</h2>
+                    <svg :class="open ? 'rotate-180' : ''" class="w-5 h-5 text-muted transition-transform ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+                <div x-show="open" x-transition x-cloak class="pl-11 space-y-6">
+                    <!-- Tab buttons -->
+                    <div class="flex flex-wrap gap-2">
+                        <button @click="activeTerm = 'numerator'"
+                                :class="activeTerm === 'numerator' ? 'bg-c1 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            Numerator
+                        </button>
+                        <button @click="activeTerm = 'denominator'"
+                                :class="activeTerm === 'denominator' ? 'bg-c1 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            Denominator
+                        </button>
+                        <button @click="activeTerm = 'temperature'"
+                                :class="activeTerm === 'temperature' ? 'bg-c1 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            Temperature $\tau$
+                        </button>
+                        <button @click="activeTerm = 'log'"
+                                :class="activeTerm === 'log' ? 'bg-c1 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            Negative Log
+                        </button>
+                    </div>
+
+                    <!-- Tab content -->
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
+                        <!-- Numerator -->
+                        <div x-show="activeTerm === 'numerator'" x-transition>
+                            <h3 class="font-semibold text-lg mb-3">The Numerator: $\exp(q \cdot k^+ / \tau)$</h3>
+                            <p class="text-gray-700 leading-relaxed mb-4">
+                                This measures the <strong>compatibility</strong> between the query and the positive key. The dot product $q \cdot k^+$ captures how aligned the two representations are in the embedding space.
+                            </p>
+                            <ul class="space-y-2 text-gray-600">
+                                <li class="flex items-start gap-2">
+                                    <span class="text-c3 mt-1">&#9679;</span>
+                                    <span>When $q$ and $k^+$ point in the same direction: $q \cdot k^+ \to \|q\|\|k^+\|$ (large positive value)</span>
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <span class="text-c3 mt-1">&#9679;</span>
+                                    <span>When orthogonal: $q \cdot k^+ \to 0$</span>
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <span class="text-c3 mt-1">&#9679;</span>
+                                    <span>The $\exp(\cdot)$ ensures positivity and amplifies differences</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- Denominator -->
+                        <div x-show="activeTerm === 'denominator'" x-transition>
+                            <h3 class="font-semibold text-lg mb-3">The Denominator: $\sum_{j=0}^{K} \exp(q \cdot k_j / \tau)$</h3>
+                            <p class="text-gray-700 leading-relaxed mb-4">
+                                This is the <strong>partition function</strong> — it sums over all keys (positive + negatives), normalising the expression into a valid probability distribution.
+                            </p>
+                            <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                                <p class="text-sm text-gray-600">The resulting ratio is a <strong>softmax probability</strong>:</p>
+                                <div class="mt-2 text-center">
+                                    $$p(k^+ | q) = \frac{\exp(q \cdot k^+ / \tau)}{\sum_{j=0}^{K} \exp(q \cdot k_j / \tau)}$$
+                                </div>
+                            </div>
+                            <p class="text-gray-700 leading-relaxed">
+                                This is exactly the probability that the model assigns to the correct positive key among all candidates. More negatives $K$ make the task harder, leading to better representations.
+                            </p>
+                        </div>
+
+                        <!-- Temperature -->
+                        <div x-show="activeTerm === 'temperature'" x-transition>
+                            <h3 class="font-semibold text-lg mb-3">Temperature: $\tau$</h3>
+                            <p class="text-gray-700 leading-relaxed mb-4">
+                                The temperature $\tau$ controls the <strong>sharpness</strong> of the distribution over keys.
+                            </p>
+                            <div class="grid md:grid-cols-2 gap-4 mb-4">
+                                <div class="bg-blue-50 rounded-xl p-4">
+                                    <p class="font-medium text-blue-700 mb-1">$\tau \to 0$ (sharp)</p>
+                                    <p class="text-sm text-blue-600">Distribution becomes one-hot. Model must be very confident. Hard negatives dominate the gradient.</p>
+                                </div>
+                                <div class="bg-orange-50 rounded-xl p-4">
+                                    <p class="font-medium text-orange-700 mb-1">$\tau \to \infty$ (uniform)</p>
+                                    <p class="text-sm text-orange-600">All keys contribute equally. Loss becomes less discriminative. Learning signal is weak.</p>
+                                </div>
+                            </div>
+                            <p class="text-gray-700 leading-relaxed">
+                                Typical values: $\tau \in [0.05, 0.5]$. SimCLR uses $\tau = 0.5$; MoCo uses $\tau = 0.07$. This seemingly small detail has large empirical impact.
+                            </p>
+                        </div>
+
+                        <!-- Negative Log -->
+                        <div x-show="activeTerm === 'log'" x-transition>
+                            <h3 class="font-semibold text-lg mb-3">Negative Log: $-\log(\cdot)$</h3>
+                            <p class="text-gray-700 leading-relaxed mb-4">
+                                The $-\log$ converts the softmax probability into a <strong>cross-entropy loss</strong>.
+                            </p>
+                            <ul class="space-y-3 text-gray-600 mb-4">
+                                <li class="flex items-start gap-2">
+                                    <span class="text-c3 mt-1">&#9679;</span>
+                                    <span>When $p(k^+ | q) \to 1$ (perfect classification): $\mathcal{L} \to 0$</span>
+                                </li>
+                                <li class="flex items-start gap-2">
+                                    <span class="text-c3 mt-1">&#9679;</span>
+                                    <span>When $p(k^+ | q) \to 0$ (complete failure): $\mathcal{L} \to \infty$</span>
+                                </li>
+                            </ul>
+                            <div class="bg-gray-50 rounded-xl p-4">
+                                <p class="text-sm text-gray-600">
+                                    <strong>Information-theoretic view:</strong> minimising InfoNCE maximises a lower bound on the <em>mutual information</em> $I(q; k^+)$ between the query and positive key:
+                                </p>
+                                <div class="mt-2 text-center">
+                                    $$I(q; k^+) \geq \log(K+1) - \mathcal{L}_{\text{InfoNCE}}$$
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section: Gradient Analysis -->
+            <section id="gradient" x-data="{ open: true }">
+                <div class="flex items-center gap-3 mb-6 cursor-pointer" @click="open = !open">
+                    <div class="w-8 h-8 rounded-lg bg-c1/10 flex items-center justify-center">
+                        <span class="text-c2 font-semibold text-sm">4</span>
+                    </div>
+                    <h2 class="text-2xl font-semibold">Gradient Analysis</h2>
+                    <svg :class="open ? 'rotate-180' : ''" class="w-5 h-5 text-muted transition-transform ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+                <div x-show="open" x-transition x-cloak class="pl-11 space-y-6 text-gray-700 leading-relaxed">
+                    <p>
+                        To understand what the model <em>actually learns</em>, we examine the gradient with respect to the query $q$:
+                    </p>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm math-block">
+                        <div class="text-center">
+                            $$\frac{\partial \mathcal{L}}{\partial q} = -\frac{1}{\tau}\left(k^+ - \sum_{j=0}^{K} p_j \cdot k_j \right)$$
+                        </div>
+                    </div>
+
+                    <p>where $p_j = \text{softmax}(q \cdot k_j / \tau)$ is the probability assigned to key $k_j$.</p>
+
+                    <div class="bg-purple-50 rounded-2xl p-6 border border-purple-100">
+                        <h4 class="font-semibold text-c1 mb-3">Interpretation</h4>
+                        <p class="mb-3">The gradient pushes $q$ towards $k^+$ and away from the <strong>weighted average</strong> of all keys:</p>
+                        <ul class="space-y-2 text-gray-600">
+                            <li class="flex items-start gap-2">
+                                <span class="text-c3 mt-1">&#9679;</span>
+                                <span>The term $k^+$ pulls the query towards the positive.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <span class="text-c3 mt-1">&#9679;</span>
+                                <span>The term $\sum p_j k_j$ is the expected key under the model's current belief. It pushes $q$ away from wherever the model currently "thinks" the answer is.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <span class="text-c3 mt-1">&#9679;</span>
+                                <span><strong>Hard negatives</strong> (high $p_j$ for $j \neq 0$) dominate the repulsion — the model learns most from its mistakes.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <p>
+                        For completeness, the gradient with respect to a negative key $k_i^-$ is:
+                    </p>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm math-block">
+                        <div class="text-center">
+                            $$\frac{\partial \mathcal{L}}{\partial k_i^-} = \frac{p_i}{\tau} \cdot q$$
+                        </div>
+                    </div>
+
+                    <p>
+                        This confirms: <strong>only negatives that the model confuses with the positive</strong> (those with high $p_i$) receive a meaningful gradient signal.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Section: Connection to Mutual Information -->
+            <section id="mi" x-data="{ open: true }">
+                <div class="flex items-center gap-3 mb-6 cursor-pointer" @click="open = !open">
+                    <div class="w-8 h-8 rounded-lg bg-c1/10 flex items-center justify-center">
+                        <span class="text-c2 font-semibold text-sm">5</span>
+                    </div>
+                    <h2 class="text-2xl font-semibold">Connection to Mutual Information</h2>
+                    <svg :class="open ? 'rotate-180' : ''" class="w-5 h-5 text-muted transition-transform ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+                <div x-show="open" x-transition x-cloak class="pl-11 space-y-6 text-gray-700 leading-relaxed">
+                    <p>
+                        The name "InfoNCE" comes from <strong>Noise-Contrastive Estimation</strong> applied to mutual information. The key theoretical result:
+                    </p>
+
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm math-block">
+                        <div class="text-center">
+                            $$I(X; Y) \geq \log(K+1) - \mathcal{L}_{\text{InfoNCE}}$$
+                        </div>
+                    </div>
+
+                    <p>
+                        where $I(X; Y)$ is the mutual information between the anchor view $X$ and positive view $Y$. This means:
+                    </p>
+
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+                            <p class="font-medium mb-2">Lower bound tightness</p>
+                            <p class="text-sm text-gray-600">
+                                The bound becomes tighter as $K \to \infty$. With enough negatives, minimising $\mathcal{L}_{\text{InfoNCE}}$ approximately maximises mutual information.
+                            </p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
+                            <p class="font-medium mb-2">Saturation at $\log(K+1)$</p>
+                            <p class="text-sm text-gray-600">
+                                The bound is capped at $\log(K+1)$, so the estimator cannot capture MI beyond this value — motivating large batch sizes.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-2xl p-6 border border-gray-200">
+                        <h4 class="font-semibold mb-3">Proof sketch</h4>
+                        <p class="text-sm text-gray-600 mb-3">
+                            Consider the optimal critic $f^*(x, y) = \log \frac{p(y|x)}{p(y)}$ (the pointwise MI). Substituting into the InfoNCE objective and taking expectations:
+                        </p>
+                        <div class="text-center text-sm">
+                            $$\mathbb{E}\left[-\mathcal{L}_{\text{InfoNCE}}\right] = \mathbb{E}\left[\log \frac{\frac{p(y|x)}{p(y)}}{\frac{p(y|x)}{p(y)} + K}\right] + \log(K+1)$$
+                        </div>
+                        <p class="text-sm text-gray-600 mt-3">
+                            As $K \to \infty$, the fraction inside the log $\to 1$ and the expectation $\to I(X;Y)$.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Summary card -->
+            <section class="bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl p-8 border border-purple-100">
+                <h3 class="text-xl font-semibold mb-4">Key Takeaways</h3>
+                <div class="grid md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div class="flex items-start gap-3">
+                        <span class="text-c1 text-lg">01</span>
+                        <p>InfoNCE is a softmax cross-entropy over similarity scores — classify the positive among negatives.</p>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="text-c1 text-lg">02</span>
+                        <p>Temperature $\tau$ controls the sharpness of the distribution and which negatives matter most.</p>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="text-c1 text-lg">03</span>
+                        <p>The gradient is dominated by hard negatives — samples the model currently confuses with positives.</p>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="text-c1 text-lg">04</span>
+                        <p>Minimising InfoNCE maximises a lower bound on mutual information, bounded by $\log(K+1)$.</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-gray-100 py-8 px-6">
+        <div class="max-w-4xl mx-auto flex items-center justify-between text-sm text-muted">
+            <p>SSL Explained &mdash; Self-Supervised Learning</p>
+            <p>Built with Tailwind CSS + Alpine.js + MathJax</p>
+        </div>
+    </footer>
+
+</body>
+</html>
