@@ -162,62 +162,305 @@
             \mathbb{R}^d$ such that:
           </p>
           <ul class="mt-4 space-y-2 ml-4 list-disc">
-            <li>Examples from the <span class="hl-c4">same class</span> have <span class="hl-c4">similar embeddings</span>.</li>
-            <li>Examples from <span class="hl-c2">different classes</span> have <span class="hl-c2">dissimilar embeddings</span>.</li>
+            <li>
+              Examples from the <span class="hl-c4">same class</span> have
+              <span class="hl-c4">similar embeddings</span>.
+            </li>
+            <li>
+              Examples from <span class="hl-c2">different classes</span> have
+              <span class="hl-c2">dissimilar embeddings</span>.
+            </li>
           </ul>
 
           <p class="mt-6">Let's unpack each piece of this formulation:</p>
 
           <ul class="mt-4 space-y-4 ml-4 list-disc">
             <li>
-              <strong>Input samples $\{x_i\}$</strong> — the raw data points: images, sentences, audio clips, etc. Each $x_i$ lives in some input space $\mathcal{X}$ (e.g. $\mathbb{R}^{224 \times 224 \times 3}$ for images).
+              <strong>Input samples $\{x_i\}$</strong> — the raw data points:
+              images, sentences, audio clips, etc. Each $x_i$ lives in some
+              input space $\mathcal{X}$ (e.g. $\mathbb{R}^{224 \times 224 \times
+              3}$ for images).
             </li>
             <li>
-              <strong>Labels $y_i \in \{1, \ldots, L\}$</strong> — the class each sample belongs to. In supervised contrastive learning these define what counts as "same" vs "different". In self-supervised learning, we replace labels with data augmentations to define positives.
+              <strong>Labels $y_i \in \{1, \ldots, L\}$</strong> — the class
+              each sample belongs to. In supervised contrastive learning these
+              define what counts as "same" vs "different". In self-supervised
+              learning, we replace labels with data augmentations to define
+              positives.
             </li>
             <li>
-              <strong>Encoder $f_\theta$</strong> — a neural network (e.g. ResNet, ViT) with learnable parameters $\theta$. It maps each high-dimensional input into a compact representation.
+              <strong>Encoder $f_\theta$</strong> — a neural network (e.g.
+              ResNet, ViT) with learnable parameters $\theta$. It maps each
+              high-dimensional input into a compact representation.
             </li>
             <li>
-              <strong>$\mathcal{X} \rightarrow \mathbb{R}^d$</strong> — the encoder maps from the input space $\mathcal{X}$ to a $d$-dimensional vector space. Typical values: $d = 128$ or $d = 256$. This is the <em>embedding space</em> where we measure similarity.
+              <strong>$\mathcal{X} \rightarrow \mathbb{R}^d$</strong> — the
+              encoder maps from the input space $\mathcal{X}$ to a
+              $d$-dimensional vector space. Typical values: $d = 128$ or $d =
+              256$. This is the <em>embedding space</em> where we measure
+              similarity.
             </li>
             <li>
-              <strong>Parameters $\theta$</strong> — the weights and biases of the network. Training adjusts $\theta$ so that the geometry of $\mathbb{R}^d$ reflects semantic relationships: nearby points share meaning, distant points do not.
+              <strong>Parameters $\theta$</strong> — the weights and biases of
+              the network. Training adjusts $\theta$ so that the geometry of
+              $\mathbb{R}^d$ reflects semantic relationships: nearby points
+              share meaning, distant points do not.
             </li>
           </ul>
-        </section>
 
-        <section>
-          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
-            Section with List
-          </h2>
-          <p>Introductory text:</p>
-          <div class="my-6 py-4 text-center">
-            $$\mathcal{L} = \sum_{i=1}^{N} f(x_i)$$
-          </div>
-          <p>Explanation after the equation.</p>
-          <ul class="mt-4 space-y-2 ml-4">
-            <li>First item</li>
-            <li>Second item</li>
-            <li>Third item</li>
-          </ul>
-        </section>
-
-        <section>
-          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
-            Section with Figure
-          </h2>
-          <p>Text referencing the figure below:</p>
           <figure class="my-8">
             <img
-              src="../figures/build/FIGURE_NAME.svg"
-              alt="FIGURE_ALT"
-              class="w-full max-w-lg mx-auto"
+              src="../figures/build/encoder_mapping.svg"
+              alt="Encoder maps scattered points in input space to clustered embeddings in R^d"
+              class="w-full max-w-2xl mx-auto dark:invert"
             />
             <figcaption class="text-center text-sm text-muted mt-3">
-              Figure caption.
+              The encoder $f_\theta$ maps from a high-dimensional input space,
+              where classes are interleaved, to a compact embedding space where
+              same-class points cluster together.
             </figcaption>
           </figure>
+
+          <p>
+            How can we then force our encoder $f_\theta$ to learn enforce this
+            separation in our embedding space? One of the earliest answers came
+            from
+            <a
+              href="#ref-chopra2005"
+              class="text-c3 hover:text-c2 transition-colors"
+              >[Chopra et al., 2005]</a
+            >:
+          </p>
+
+          <blockquote class="my-6 pl-5 border-l-4 border-c3 text-muted italic">
+            "The idea is to learn a function that maps input patterns into a
+            target space such that the $L_1$ norm in the target space
+            approximates the 'semantic' distance in the input space."
+          </blockquote>
+
+          <details
+            class="my-6 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-gray-800"
+          >
+            <summary
+              class="px-6 py-4 cursor-pointer text-ink dark:text-white font-medium"
+            >
+              Aside: $L_1$ vs $L_2$ distances
+            </summary>
+            <div class="px-6 pb-6 space-y-4 text-gray-700 dark:text-gray-300">
+              <p>
+                Distance metrics measure how far apart two points $\mathbf{a}$
+                and $\mathbf{b}$ are in $\mathbb{R}^d$. Two of the most common
+                are the $L_1$ and $L_2$ norms.
+              </p>
+
+              <h4 class="font-semibold text-ink dark:text-white">
+                $L_1$ distance (Manhattan)
+              </h4>
+              <p>
+                Sum of the absolute differences along each dimension. It
+                measures distance as if you were walking on a grid, where only
+                horizontal and vertical moves are "allowed":
+              </p>
+              <div class="my-4 py-3 text-center">
+                $$\| \mathbf{a} - \mathbf{b} \|_1 = \sum_{k=1}^{d} |a_k - b_k|$$
+              </div>
+              <p>
+                In 2D, the set of points at $L_1$ distance 1 from the origin
+                forms a <strong>diamond</strong> (rotated square). The $L_1$
+                norm is more robust to outliers in individual dimensions because
+                it doesn't square the differences.
+              </p>
+
+              <figure class="my-6">
+                <img
+                  src="../figures/build/l1_distance.svg"
+                  alt="L1 distance: Manhattan path between two points"
+                  class="w-full max-w-sm mx-auto dark:invert"
+                />
+                <figcaption class="text-center text-sm text-muted mt-3">
+                  $L_1$ distance follows axis-aligned paths.
+                </figcaption>
+              </figure>
+
+              <h4 class="font-semibold text-ink dark:text-white">
+                $L_2$ distance (Euclidean)
+              </h4>
+              <p>The straight-line distance between two points:</p>
+              <div class="my-4 py-3 text-center">
+                $$\| \mathbf{a} - \mathbf{b} \|_2 = \sqrt{\sum_{k=1}^{d} (a_k -
+                b_k)^2}$$
+              </div>
+              <p>
+                In 2D, the set of points at $L_2$ distance 1 from the origin
+                forms a <strong>circle</strong>. Squaring the differences means
+                large deviations in any single dimension are penalised heavily.
+              </p>
+
+              <figure class="my-6">
+                <img
+                  src="../figures/build/l2_distance.svg"
+                  alt="L2 distance: straight-line path between two points"
+                  class="w-full max-w-sm mx-auto dark:invert"
+                />
+                <figcaption class="text-center text-sm text-muted mt-3">
+                  $L_2$ distance is the straight-line distance.
+                </figcaption>
+              </figure>
+
+              <h4 class="font-semibold text-ink dark:text-white">
+                Why does it matter here?
+              </h4>
+              <p>
+                The contrastive loss from
+                <a
+                  href="#ref-chopra2005"
+                  class="text-c3 hover:text-c2 transition-colors"
+                  >[Chopra et al., 2005]</a
+                >
+                uses $L_1$, while many modern methods (SimCLR, MoCo) use $L_2$
+                or cosine similarity. The choice affects how the embedding space
+                is shaped:
+              </p>
+              <ul class="mt-2 space-y-2 ml-4 list-disc">
+                <li>
+                  $L_1$ encourages <strong>sparse</strong> representations
+                  $\rightarrow$ dimensions can independently be zero.
+                </li>
+                <li>
+                  $L_2$ encourages <strong>smooth</strong> representations
+                  $\rightarrow$ points spread evenly on a hypersphere.
+                </li>
+                <li>
+                  <strong>Cosine similarity</strong> ($= L_2$ on normalised
+                  vectors) ignores magnitude entirely and only compares
+                  direction.
+                </li>
+              </ul>
+            </div>
+          </details>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+            The Contrastive Loss
+          </h2>
+          <p>
+            A great resource to build intuition for contrastive learning is
+            <a
+              href="#ref-weng2021"
+              class="text-c3 hover:text-c2 transition-colors"
+              >[Weng, 2021]</a
+            >. The blog post retrieves a quite intuitive equation to understand
+            what we're trying to learn:
+          </p>
+
+          <div class="my-8 py-6 text-center">
+            $$\mathcal{L}_{\text{cont}}(\mathbf{x}_i, \mathbf{x}_j, \theta) =
+            \underbrace{\color{#4CAF50}\mathbb{1}[y_i = y_j] \|
+            f_\theta(\mathbf{x}_i) - f_\theta(\mathbf{x}_j) \|_2^2}_{\text{pull
+            together}}$$ $$+ \underbrace{\color{#D552A3}\mathbb{1}[y_i \neq y_j]
+            \max\!\big(0,\; \epsilon - \| f_\theta(\mathbf{x}_i) -
+            f_\theta(\mathbf{x}_j) \|_2\big)^2}_{\text{push apart}}$$
+          </div>
+
+          <p>
+            where $\epsilon$ is a hyperparameter defining the lower bound
+            distance between samples of different classes. Let's break this down
+            term by term:
+          </p>
+
+          <ul class="mt-6 space-y-6 ml-4 list-disc">
+            <li>
+              <strong>$\color{#4CAF50}\mathbb{1}[y_i = y_j]$</strong> — an
+              indicator function that equals 1 when the two samples belong to
+              the <span class="hl-c4">same class</span>, and 0 otherwise. This
+              "activates" the first term only for positive pairs.
+            </li>
+            <li>
+              <strong
+                >$\color{#4CAF50}\| f_\theta(\mathbf{x}_i) -
+                f_\theta(\mathbf{x}_j) \|_2^2$</strong
+              >
+              — the squared Euclidean distance between the embeddings. When this
+              term is active (same class), minimising the loss
+              <span class="hl-c4">pulls the representations together</span>.
+            </li>
+            <li>
+              <strong>$\color{#D552A3}\mathbb{1}[y_i \neq y_j]$</strong> — the
+              opposite indicator: equals 1 when the samples belong to
+              <span class="hl-c2">different classes</span>. This activates the
+              second term only for negative pairs.
+            </li>
+            <li>
+              <strong
+                >$\color{#D552A3}\max(0,\; \epsilon - \| f_\theta(\mathbf{x}_i)
+                - f_\theta(\mathbf{x}_j) \|_2)^2$</strong
+              >
+              — a hinge-like term. If the distance between negatives is already
+              greater than $\epsilon$, this term is zero (they're far enough).
+              If the distance is <em>less</em> than $\epsilon$, the loss
+              <span class="hl-c2">pushes them apart</span> until they reach the
+              margin.
+            </li>
+            <li>
+              <strong>$\epsilon$ (margin)</strong> — controls how far apart
+              negative pairs need to be. Too small and the embedding space is
+              cramped; too large and the model wastes capacity enforcing
+              unnecessary separation.
+            </li>
+          </ul>
+
+          <figure class="my-8">
+            <img
+              src="../figures/build/contrastive_loss.svg"
+              alt="Contrastive loss: positive pairs pulled together, negative pairs pushed apart beyond margin epsilon"
+              class="w-full max-w-2xl mx-auto dark:invert"
+            />
+            <figcaption class="text-center text-sm text-muted mt-3">
+              <b>Left</b>: positive pairs are pulled together by minimising
+              their distance. <b>Right</b>: negative pairs are pushed apart
+              until their distance exceeds the margin $\epsilon$.
+            </figcaption>
+          </figure>
+          <p>
+            Now that the intuition has been built, the next sections will cover
+            the methods that have been proposed across the literature to achieve
+            better separation between negative and positive classes.
+          </p>
+        </section>
+
+        <!-- References -->
+        <section class="border-t border-gray-200 dark:border-gray-800 pt-12">
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+            References
+          </h2>
+          <ol
+            class="space-y-3 ml-4 list-decimal text-sm text-gray-600 dark:text-gray-400"
+          >
+            <li id="ref-chopra2005">
+              Chopra, S., Hadsell, R., & LeCun, Y. (2005).
+              <em
+                >Learning a Similarity Metric Discriminatively, with Application
+                to Face Verification.</em
+              >
+              CVPR 2005.
+              <a
+                href="https://doi.org/10.1109/CVPR.2005.202"
+                class="text-c3 hover:text-c2 transition-colors"
+                >doi</a
+              >
+            </li>
+            <li id="ref-weng2021">
+              Weng, L. (2021).
+              <em>Contrastive Representation Learning.</em>
+              Lil'Log.
+              <a
+                href="https://lilianweng.github.io/posts/2021-05-31-contrastive/"
+                class="text-c3 hover:text-c2 transition-colors"
+                >link</a
+              >
+            </li>
+          </ol>
         </section>
       </div>
 
@@ -226,14 +469,14 @@
         class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm"
       >
         <a
-          href="PREV_TOPIC.html"
+          href="../index.html"
           class="text-muted hover:text-c2 transition-colors"
-          >&larr; PREV_TITLE</a
+          >&larr; Syllabus</a
         >
         <a
-          href="NEXT_TOPIC.html"
+          href="info_nce.html"
           class="text-muted hover:text-c2 transition-colors"
-          >NEXT_TITLE &rarr;</a
+          >InfoNCE Loss &rarr;</
         >
       </nav>
     </article>
