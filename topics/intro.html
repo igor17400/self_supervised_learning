@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
+        darkMode: "class",
         theme: {
           extend: {
             fontFamily: {
@@ -25,6 +26,7 @@
         },
       };
     </script>
+    <script src="../theme.js"></script>
     <script>
       window.MathJax = {
         tex: {
@@ -44,9 +46,44 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="../styles.css" />
   </head>
-  <body class="bg-surface text-ink font-sans antialiased">
+  <body
+    class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100"
+  >
+    <!-- Theme toggle -->
+    <button
+      onclick="toggleTheme()"
+      class="fixed top-5 right-5 z-50 w-10 h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center hover:bg-black/20 dark:hover:bg-white/20 transition-colors"
+    >
+      <svg
+        class="w-5 h-5 hidden dark:block text-white"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+        />
+      </svg>
+      <svg
+        class="w-5 h-5 block dark:hidden text-ink"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
+        />
+      </svg>
+    </button>
+
     <article class="max-w-3xl mx-auto px-6 py-20">
       <!-- Back link -->
       <a
@@ -69,9 +106,11 @@
       </header>
 
       <!-- Content -->
-      <div class="space-y-12 text-gray-700 leading-relaxed text-[17px]">
+      <div
+        class="space-y-12 text-gray-700 dark:text-gray-300 leading-relaxed text-[17px]"
+      >
         <section>
-          <h2 class="text-2xl font-semibold text-ink mb-4">
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
             The Core Intution
           </h2>
           <p>
@@ -80,27 +119,83 @@
             <strong>representation space</strong> directly:
           </p>
           <ul class="mt-4 space-y-2 ml-4 list-disc">
-            <li><span class="hl-c1">Pull Together</span></li>
-            <li>Push Apart</li>
+            <li>
+              <span class="hl-c4">Pull Together</span> representations of
+              semantically similar examples (<span class="hl-c4">positives</span
+              >).
+            </li>
+            <li>
+              <span class="hl-c2">Push Apart</span>
+              representations of semantically different examples (<span
+                class="hl-c2"
+                >negatives</span
+              >).
+            </li>
+          </ul>
+
+          <p>
+            The result is an embedding space where proximity encodes semantic
+            similarity, learned entirely from structure of the data rather than
+            from explicit labels.
+          </p>
+
+          <figure class="my-8">
+            <img
+              src="../figures/build/contrastive_intuition.svg"
+              alt="Contrastive learning: pull positives together, push negatives apart in embedding space"
+              class="w-full max-w-lg mx-auto dark:invert"
+            />
+            <figcaption class="text-center text-sm text-muted mt-3">
+              Pull positives together, push negatives apart in the embedding
+              space.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+            Contrastive Training Objectives
+          </h2>
+          <p>
+            Given a set of input samples $\{x_i\}$ with labels $y_i \in \{1,
+            ..., L\}$ we seek an encoder $f_{\theta}: \mathcal{X} \rightarrow
+            \mathbb{R}^d$ such that:
+          </p>
+          <ul class="mt-4 space-y-2 ml-4 list-disc">
+            <li>Examples from the <span class="hl-c4">same class</span> have <span class="hl-c4">similar embeddings</span>.</li>
+            <li>Examples from <span class="hl-c2">different classes</span> have <span class="hl-c2">dissimilar embeddings</span>.</li>
+          </ul>
+
+          <p class="mt-6">Let's unpack each piece of this formulation:</p>
+
+          <ul class="mt-4 space-y-4 ml-4 list-disc">
+            <li>
+              <strong>Input samples $\{x_i\}$</strong> — the raw data points: images, sentences, audio clips, etc. Each $x_i$ lives in some input space $\mathcal{X}$ (e.g. $\mathbb{R}^{224 \times 224 \times 3}$ for images).
+            </li>
+            <li>
+              <strong>Labels $y_i \in \{1, \ldots, L\}$</strong> — the class each sample belongs to. In supervised contrastive learning these define what counts as "same" vs "different". In self-supervised learning, we replace labels with data augmentations to define positives.
+            </li>
+            <li>
+              <strong>Encoder $f_\theta$</strong> — a neural network (e.g. ResNet, ViT) with learnable parameters $\theta$. It maps each high-dimensional input into a compact representation.
+            </li>
+            <li>
+              <strong>$\mathcal{X} \rightarrow \mathbb{R}^d$</strong> — the encoder maps from the input space $\mathcal{X}$ to a $d$-dimensional vector space. Typical values: $d = 128$ or $d = 256$. This is the <em>embedding space</em> where we measure similarity.
+            </li>
+            <li>
+              <strong>Parameters $\theta$</strong> — the weights and biases of the network. Training adjusts $\theta$ so that the geometry of $\mathbb{R}^d$ reflects semantic relationships: nearby points share meaning, distant points do not.
+            </li>
           </ul>
         </section>
 
         <section>
-          <h2 class="text-2xl font-semibold text-ink mb-4">
-            Section with Equation
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+            Section with List
           </h2>
-          <p>Some text leading into a display equation:</p>
+          <p>Introductory text:</p>
           <div class="my-6 py-4 text-center">
             $$\mathcal{L} = \sum_{i=1}^{N} f(x_i)$$
           </div>
           <p>Explanation after the equation.</p>
-        </section>
-
-        <section>
-          <h2 class="text-2xl font-semibold text-ink mb-4">
-            Section with List
-          </h2>
-          <p>Introductory text:</p>
           <ul class="mt-4 space-y-2 ml-4">
             <li>First item</li>
             <li>Second item</li>
@@ -109,7 +204,7 @@
         </section>
 
         <section>
-          <h2 class="text-2xl font-semibold text-ink mb-4">
+          <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
             Section with Figure
           </h2>
           <p>Text referencing the figure below:</p>
@@ -128,7 +223,7 @@
 
       <!-- Navigation -->
       <nav
-        class="mt-20 pt-8 border-t border-gray-200 flex justify-between text-sm"
+        class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm"
       >
         <a
           href="PREV_TOPIC.html"

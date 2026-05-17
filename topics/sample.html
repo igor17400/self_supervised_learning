@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
@@ -25,6 +26,7 @@
             }
         }
     </script>
+    <script src="../theme.js"></script>
     <script>
         window.MathJax = {
             tex: {
@@ -39,7 +41,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../styles.css">
 </head>
-<body class="bg-surface text-ink font-sans antialiased">
+<body class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100">
+
+    <!-- Theme toggle -->
+    <button onclick="toggleTheme()" class="fixed top-5 right-5 z-50 w-10 h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center hover:bg-black/20 dark:hover:bg-white/20 transition-colors">
+      <svg class="w-5 h-5 hidden dark:block text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+      </svg>
+      <svg class="w-5 h-5 block dark:hidden text-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+      </svg>
+    </button>
 
     <article class="max-w-3xl mx-auto px-6 py-20">
 
@@ -56,10 +68,10 @@
         </header>
 
         <!-- Content -->
-        <div class="space-y-12 text-gray-700 leading-relaxed text-[17px]">
+        <div class="space-y-12 text-gray-700 dark:text-gray-300 leading-relaxed text-[17px]">
 
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Section Title</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Section Title</h2>
                 <p>
                     Paragraph text. Use <strong>bold</strong> for emphasis and <em>italic</em> for terms.
                     Inline math looks like $x^2 + y^2 = r^2$.
@@ -70,7 +82,7 @@
             </section>
 
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Section with Equation</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Section with Equation</h2>
                 <p>
                     Some text leading into a display equation:
                 </p>
@@ -83,7 +95,7 @@
             </section>
 
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Section with List</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Section with List</h2>
                 <p>
                     Introductory text:
                 </p>
@@ -95,7 +107,7 @@
             </section>
 
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Section with Figure</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Section with Figure</h2>
                 <p>
                     Text referencing the figure below:
                 </p>
@@ -108,7 +120,7 @@
         </div>
 
         <!-- Navigation -->
-        <nav class="mt-20 pt-8 border-t border-gray-200 flex justify-between text-sm">
+        <nav class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm">
             <a href="PREV_TOPIC.html" class="text-muted hover:text-c2 transition-colors">&larr; PREV_TITLE</a>
             <a href="NEXT_TOPIC.html" class="text-muted hover:text-c2 transition-colors">NEXT_TITLE &rarr;</a>
         </nav>

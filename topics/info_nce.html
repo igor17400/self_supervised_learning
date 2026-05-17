@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
@@ -25,6 +26,7 @@
             }
         }
     </script>
+    <script src="../theme.js"></script>
     <script>
         window.MathJax = {
             tex: {
@@ -39,7 +41,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../styles.css">
 </head>
-<body class="bg-surface text-ink font-sans antialiased">
+<body class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100">
+
+    <!-- Theme toggle -->
+    <button onclick="toggleTheme()" class="fixed top-5 right-5 z-50 w-10 h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center hover:bg-black/20 dark:hover:bg-white/20 transition-colors">
+      <svg class="w-5 h-5 hidden dark:block text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+      </svg>
+      <svg class="w-5 h-5 block dark:hidden text-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+      </svg>
+    </button>
 
     <article class="max-w-3xl mx-auto px-6 py-20">
 
@@ -56,11 +68,11 @@
         </header>
 
         <!-- Content -->
-        <div class="space-y-12 text-gray-700 leading-relaxed text-[17px]">
+        <div class="space-y-12 text-gray-700 dark:text-gray-300 leading-relaxed text-[17px]">
 
             <!-- Intuition -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Intuition</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Intuition</h2>
                 <p>
                     Imagine you have a batch of images. For each image (the <strong>anchor</strong>), you create an augmented version of it (the <strong>positive</strong>). All other images in the batch serve as <strong>negatives</strong>.
                 </p>
@@ -74,7 +86,7 @@
 
             <!-- Formal Definition -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Formal Definition</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Formal Definition</h2>
                 <p>
                     Let $q = f_\theta(x)$ be the query representation, $k^+ = f_\theta(x^+)$ the positive key, and $\{k_i^-\}_{i=1}^{K}$ the negative keys. The InfoNCE loss is:
                 </p>
@@ -94,7 +106,7 @@
 
             <!-- Numerator -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">The Numerator</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">The Numerator</h2>
                 <p>
                     The term $\exp(q \cdot k^+ / \tau)$ measures the <strong>compatibility</strong> between the query and the positive key. The dot product $q \cdot k^+$ captures how aligned the two representations are in the embedding space.
                 </p>
@@ -107,7 +119,7 @@
 
             <!-- Denominator -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">The Denominator</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">The Denominator</h2>
                 <p>
                     The sum $\sum_{j=0}^{K} \exp(q \cdot k_j / \tau)$ is the <strong>partition function</strong> — it normalises the expression into a valid probability distribution. The resulting ratio is a softmax:
                 </p>
@@ -121,7 +133,7 @@
 
             <!-- Temperature -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Temperature $\tau$</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Temperature $\tau$</h2>
                 <p>
                     The temperature controls the <strong>sharpness</strong> of the distribution over keys:
                 </p>
@@ -136,7 +148,7 @@
 
             <!-- Negative Log -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">The Negative Log</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">The Negative Log</h2>
                 <p>
                     The $-\log$ converts the softmax probability into a cross-entropy loss:
                 </p>
@@ -148,7 +160,7 @@
 
             <!-- Gradient -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Gradient Analysis</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Gradient Analysis</h2>
                 <p>
                     The gradient with respect to the query $q$:
                 </p>
@@ -174,7 +186,7 @@
 
             <!-- Mutual Information -->
             <section>
-                <h2 class="text-2xl font-semibold text-ink mb-4">Connection to Mutual Information</h2>
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Connection to Mutual Information</h2>
                 <p>
                     The name "InfoNCE" comes from Noise-Contrastive Estimation applied to mutual information. The key theoretical result:
                 </p>
@@ -190,8 +202,8 @@
             </section>
 
             <!-- Key Takeaways -->
-            <section class="border-t border-gray-200 pt-12">
-                <h2 class="text-2xl font-semibold text-ink mb-4">Key Takeaways</h2>
+            <section class="border-t border-gray-200 dark:border-gray-800 pt-12">
+                <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">Key Takeaways</h2>
                 <ol class="space-y-3 ml-4 list-decimal">
                     <li>InfoNCE is a softmax cross-entropy over similarity scores — classify the positive among negatives.</li>
                     <li>Temperature $\tau$ controls the sharpness of the distribution and which negatives matter most.</li>
@@ -203,7 +215,7 @@
         </div>
 
         <!-- Navigation -->
-        <nav class="mt-20 pt-8 border-t border-gray-200 flex justify-between text-sm">
+        <nav class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm">
             <a href="../index.html" class="text-muted hover:text-c2 transition-colors">&larr; Syllabus</a>
             <span class="text-muted/50">Next: SimCLR (coming soon)</span>
         </nav>
