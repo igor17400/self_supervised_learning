@@ -51,38 +51,6 @@
   <body
     class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100"
   >
-    <!-- Theme toggle -->
-    <button
-      onclick="toggleTheme()"
-      class="fixed top-5 right-5 z-50 w-10 h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center hover:bg-black/20 dark:hover:bg-white/20 transition-colors"
-    >
-      <svg
-        class="w-5 h-5 hidden dark:block text-white"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-        />
-      </svg>
-      <svg
-        class="w-5 h-5 block dark:hidden text-ink"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-        />
-      </svg>
-    </button>
 
     <article class="max-w-3xl mx-auto px-6 py-20">
       <!-- Back link -->
@@ -976,7 +944,7 @@
 
         <!-- Gruvbox Light terminal code box -->
         <div
-          class="my-8 rounded-xl overflow-hidden border border-[#d5c4a1] shadow-lg"
+          class="my-8 rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700 shadow-lg"
         >
           <!-- Title bar -->
           <div class="bg-[#ebdbb2] px-4 py-2 flex items-center gap-2">
@@ -987,85 +955,83 @@
               >nce_example.py</span
             >
           </div>
-          <!-- Code area (Gruvbox Light) -->
-          <pre
-            class="p-5 bg-[#fbf1c7] text-[#3c3836] text-sm font-mono leading-relaxed overflow-x-auto"
-          ><code><span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch</span>
-<span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch.nn</span> <span class="text-[#9d0006]">as</span> <span class="text-[#b57614]">nn</span>
-<span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch.optim</span> <span class="text-[#9d0006]">as</span> <span class="text-[#b57614]">optim</span>
+          <!-- Code area -->
+          <pre class="!m-0 !p-0 text-sm font-mono leading-relaxed overflow-x-auto"><code class="language-python p-5 block">import torch
+import torch.nn as nn
+import torch.optim as optim
 
 
-<span class="text-[#928374]"># ── True distribution: mixture of 3 Gaussians in 2D ──────────────</span>
+# ── True distribution: mixture of 3 Gaussians in 2D ──────────────
 
-<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">sample_data</span>(n):
-    <span class="text-[#79740e]">"""Sample from a mixture of three 2D Gaussians."""</span>
-    means = torch.tensor([[<span class="text-[#8f3f71]">-2.0</span>, <span class="text-[#8f3f71]">0.0</span>], [<span class="text-[#8f3f71]">2.0</span>, <span class="text-[#8f3f71]">0.0</span>], [<span class="text-[#8f3f71]">0.0</span>, <span class="text-[#8f3f71]">3.0</span>]])
-    k = torch.randint(<span class="text-[#8f3f71]">0</span>, <span class="text-[#8f3f71]">3</span>, (n,))
-    samples = means[k] + <span class="text-[#8f3f71]">0.5</span> * torch.randn(n, <span class="text-[#8f3f71]">2</span>)
-    <span class="text-[#9d0006]">return</span> samples
+def sample_data(n):
+    """Sample from a mixture of three 2D Gaussians."""
+    means = torch.tensor([[-2.0, 0.0], [2.0, 0.0], [0.0, 3.0]])
+    k = torch.randint(0, 3, (n,))
+    samples = means[k] + 0.5 * torch.randn(n, 2)
+    return samples
 
 
-<span class="text-[#928374]"># ── Noise distribution: standard 2D Gaussian ─────────────────────</span>
+# ── Noise distribution: standard 2D Gaussian ─────────────────────
 
 noise_dist = torch.distributions.MultivariateNormal(
-    torch.zeros(<span class="text-[#8f3f71]">2</span>), torch.eye(<span class="text-[#8f3f71]">2</span>)
+    torch.zeros(2), torch.eye(2)
 )
 
-<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">sample_noise</span>(n):
-    <span class="text-[#9d0006]">return</span> noise_dist.sample((n,))
+def sample_noise(n):
+    return noise_dist.sample((n,))
 
-<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">log_p_noise</span>(y):
-    <span class="text-[#9d0006]">return</span> noise_dist.log_prob(y)
+def log_p_noise(y):
+    return noise_dist.log_prob(y)
 
 
-<span class="text-[#928374]"># ── Unnormalised model: MLP + learnable c ─────────────────────────</span>
+# ── Unnormalised model: MLP + learnable c ─────────────────────────
 
-<span class="text-[#9d0006]">class</span> <span class="text-[#b57614]">NCEModel</span>(nn.Module):
-    <span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">__init__</span>(<span class="text-[#076678]">self</span>, hidden=<span class="text-[#8f3f71]">128</span>):
-        <span class="text-[#b57614]">super</span>().__init__()
-        <span class="text-[#076678]">self</span>.net = nn.Sequential(
-            nn.Linear(<span class="text-[#8f3f71]">2</span>, hidden),
+class NCEModel(nn.Module):
+    def __init__(self, hidden=128):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(2, hidden),
             nn.ReLU(),
             nn.Linear(hidden, hidden),
             nn.ReLU(),
-            nn.Linear(hidden, <span class="text-[#8f3f71]">1</span>),       <span class="text-[#928374]"># outputs ln p_m^0(x; alpha)</span>
+            nn.Linear(hidden, 1),       # outputs ln p_m^0(x; alpha)
         )
-        <span class="text-[#076678]">self</span>.c = nn.Parameter(torch.zeros(<span class="text-[#8f3f71]">1</span>))  <span class="text-[#928374]"># log-normalisation constant</span>
+        self.c = nn.Parameter(torch.zeros(1))  # log-normalisation constant
 
-    <span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">log_pm</span>(<span class="text-[#076678]">self</span>, x):
-        <span class="text-[#79740e]">"""Compute ln p_m(x; theta) = ln p_m^0(x; alpha) + c."""</span>
-        <span class="text-[#9d0006]">return</span> <span class="text-[#076678]">self</span>.net(x).squeeze(<span class="text-[#8f3f71]">-1</span>) + <span class="text-[#076678]">self</span>.c
+    def log_pm(self, x):
+        """Compute ln p_m(x; theta) = ln p_m^0(x; alpha) + c."""
+        return self.net(x).squeeze(-1) + self.c
 
 
-<span class="text-[#928374]"># ── NCE objective ─────────────────────────────────────────────────</span>
+# ── NCE objective ─────────────────────────────────────────────────
 
-<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">nce_loss</span>(model, x_data, y_noise):
-    <span class="text-[#79740e]">"""
+def nce_loss(model, x_data, y_noise):
+    """
     Compute -J_T(theta).
     We minimise the negative objective (equivalent to maximising J_T).
-    """</span>
-    <span class="text-[#928374]"># Log-ratio G(u; theta) = ln p_m(u; theta) - ln p_n(u)</span>
+    """
+    # Log-ratio G(u; theta) = ln p_m(u; theta) - ln p_n(u)
     G_data  = model.log_pm(x_data) - log_p_noise(x_data)
     G_noise = model.log_pm(y_noise) - log_p_noise(y_noise)
 
-    <span class="text-[#928374]"># h(u; theta) = sigmoid(G(u; theta))</span>
-    <span class="text-[#928374]"># J_T = (1/2T) * sum[ ln h(x_t) + ln(1 - h(y_t)) ]</span>
-    <span class="text-[#928374]"># Using log-sigmoid for numerical stability:</span>
-    <span class="text-[#928374]">#   ln h(u)     = ln sigmoid(G)  = log_sigmoid(G)</span>
-    <span class="text-[#928374]">#   ln(1-h(u))  = ln sigmoid(-G) = log_sigmoid(-G)</span>
+    # h(u; theta) = sigmoid(G(u; theta))
+    # J_T = (1/2T) * sum[ ln h(x_t) + ln(1 - h(y_t)) ]
+    # Using log-sigmoid for numerical stability:
+    #   ln h(u)     = ln sigmoid(G)  = log_sigmoid(G)
+    #   ln(1-h(u))  = ln sigmoid(-G) = log_sigmoid(-G)
     loss_data  = -torch.nn.functional.logsigmoid(G_data).mean()
     loss_noise = -torch.nn.functional.logsigmoid(-G_noise).mean()
 
-    <span class="text-[#9d0006]">return</span> (loss_data + loss_noise) / <span class="text-[#8f3f71]">2</span>
+    return (loss_data + loss_noise) / 2
 
 
-<span class="text-[#928374]"># ── Training loop ─────────────────────────────────────────────────</span>
+# ── Training loop ─────────────────────────────────────────────────
 
 model = NCEModel()
-optimizer = optim.Adam(model.parameters(), lr=<span class="text-[#8f3f71]">1e-3</span>)
-T = <span class="text-[#8f3f71]">1024</span>  <span class="text-[#928374]"># samples per batch</span>
+optimizer = optim.Adam(model.parameters(), lr=1e-3)
+T = 1024  # samples per batch
 
-<span class="text-[#9d0006]">for</span> step <span class="text-[#9d0006]">in</span> <span class="text-[#b57614]">range</span>(<span class="text-[#8f3f71]">5000</span>):
+for step in range(5000):
     x = sample_data(T)
     y = sample_noise(T)
 
@@ -1074,16 +1040,16 @@ T = <span class="text-[#8f3f71]">1024</span>  <span class="text-[#928374]"># sam
     loss.backward()
     optimizer.step()
 
-    <span class="text-[#9d0006]">if</span> (step + <span class="text-[#8f3f71]">1</span>) % <span class="text-[#8f3f71]">1000</span> == <span class="text-[#8f3f71]">0</span>:
-        <span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">f"Step </span><span class="text-[#79740e]">{step+1:5d}</span><span class="text-[#79740e]"> | loss = </span><span class="text-[#79740e]">{loss.item():.4f}</span><span class="text-[#79740e]"> | c = </span><span class="text-[#79740e]">{model.c.item():.4f}</span><span class="text-[#79740e]">"</span>)
+    if (step + 1) % 1000 == 0:
+        print(f"Step {step+1:5d} | loss = {loss.item():.4f} | c = {model.c.item():.4f}")
 
 
-<span class="text-[#928374]"># ── After training ────────────────────────────────────────────────</span>
-<span class="text-[#928374]"># model.log_pm(x) now approximates ln p_d(x)</span>
-<span class="text-[#928374]"># model.c has converged to approximately -ln Z(alpha)</span>
+# ── After training ────────────────────────────────────────────────
+# model.log_pm(x) now approximates ln p_d(x)
+# model.c has converged to approximately -ln Z(alpha)
 
-<span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">f"\nLearned c = </span><span class="text-[#79740e]">{model.c.item():.4f}</span><span class="text-[#79740e]">"</span>)
-<span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">"(If the model has self-normalised, c should be close to 0)"</span>)</code></pre>
+print(f"\nLearned c = {model.c.item():.4f}")
+print("(If the model has self-normalised, c should be close to 0)")</code></pre>
         </div>
 
         <p>A few things to notice in the code:</p>
@@ -1195,9 +1161,9 @@ T = <span class="text-[#8f3f71]">1024</span>  <span class="text-[#928374]"># sam
           >&larr; Introduction</a
         >
         <a
-          href="info_nce.html"
+          href="triplet_loss.html"
           class="text-muted hover:text-c2 transition-colors"
-          >InfoNCE Loss &rarr;</a
+          >Triplet Loss &rarr;</a
         >
       </nav>
     </article>

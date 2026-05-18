@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Triplet Loss — Self-Supervised Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+            colors: {
+              ink: "#1a1a2e",
+              surface: "#f8f9fc",
+              muted: "#64748b",
+              c1: "#462C7D",
+              c2: "#831C91",
+              c3: "#D552A3",
+              c4: "#FF70BF",
+            },
+          },
+        },
+      };
+    </script>
+    <script src="../theme.js"></script>
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [["$", "$"]],
+          displayMath: [["$$", "$$"]],
+        },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body
+    class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100"
+  >
+    <article class="max-w-3xl mx-auto px-6 py-20">
+      <!-- Back link -->
+      <a
+        href="../index.html"
+        class="text-sm text-muted hover:text-c2 transition-colors"
+        >&larr; Back to syllabus</a
+      >
+
+      <!-- Title -->
+      <header class="mt-8 mb-8">
+        <p class="text-sm text-c3 font-medium uppercase tracking-widest mb-3">
+          Self-Supervised Learning
+        </p>
+        <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-4">
+          Triplet Loss
+        </h1>
+        <p class="text-lg text-muted leading-relaxed">
+          Learning embeddings where distance means similarity.
+        </p>
+      </header>
+
+      <!-- Content -->
+      <div
+        class="space-y-12 text-gray-700 dark:text-gray-300 leading-relaxed text-[17px]"
+      >
+        <!-- Opening quote -->
+        <blockquote class="border-l-4 border-c3 pl-6 italic text-muted">
+          "Our method is based on learning a Euclidean embedding per image using
+          a deep convolutional network. The network is trained such that the
+          squared L2 distances in the embedding space directly correspond to
+          face similarity: faces of the same person have small distances and
+          faces of distinct people have large distances."
+        </blockquote>
+      </div>
+
+      <section class="mt-8">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Introduction
+        </h2>
+        <p>
+          <a
+            href="#ref-schroff2015"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Schroff et al. (2015)</a
+          >
+          introduced a method called FaceNet for learning face embeddings using
+          a deep convolutional network. The core idea is simple:
+          <span class="hl-c4"
+            >map each image to a point in Euclidean space such that distance
+            reflects similarity</span
+          >. Images of the same person should be close together; images of
+          different people should be far apart.
+        </p>
+        <p class="mt-4">
+          While the original application was face recognition, the triplet loss
+          framework is far more general. It applies to any setting where we want
+          to learn an embedding space that preserves some notion of similarity,
+          whether for images, text, audio, or other modalities.
+        </p>
+
+        <!-- Figure: model pipeline -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/triplet_pipeline.svg"
+            alt="Model pipeline: a batch of inputs passes through a deep network, then L2 normalisation, producing embeddings that are fed to the triplet loss."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            The model pipeline. A batch of inputs passes through a deep
+            network, is $L_2$-normalised to lie on the unit sphere, and the
+            resulting embeddings are compared via the triplet loss.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- The embedding -->
+      <section class="mt-8">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          The embedding
+        </h3>
+        <p>
+          We have a deep network $f(\mathbf{x})$ that takes an input
+          $\mathbf{x}$ (e.g. an image) and maps it to a point in
+          $\mathbb{R}^d\!.$ The output is normalised to live on the unit
+          hypersphere:
+        </p>
+        <div
+          class="my-3 py-3 text-center rounded-lg border border-c3/30 bg-c3/5"
+        >
+          $$f: \mathbf{x} \mapsto \mathbb{R}^d, \qquad \|f(\mathbf{x})\|_2 = 1$$
+        </div>
+        <p>
+          This normalisation ensures that all embeddings live on the surface of
+          a $d$-dimensional sphere. The squared Euclidean distance between two
+          embeddings then measures how dissimilar they are:
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$\|f(\mathbf{x}_i) - f(\mathbf{x}_j)\|_2^2$$
+        </div>
+        <p>
+          When this distance is small, the network considers the two inputs
+          similar. When it is large, the network considers them different. The
+          question then becomes:
+          <em>how do we train $f$ to produce such an embedding?</em>
+        </p>
+
+        <!-- Figure: embedding sphere -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/embedding_sphere.svg"
+            alt="Two points on the surface of a unit sphere with a line between them representing the L2 distance in embedding space."
+            class="w-full max-w-sm"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            All embeddings live on the unit hypersphere. The Euclidean distance
+            between two points $f(\mathbf{x}_i)$ and $f(\mathbf{x}_j)$ measures
+            how dissimilar the network considers them.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- Triplets -->
+      <section class="mt-8">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          Anchor, positive, and negative
+        </h3>
+        <p>
+          The training signal comes from <em>triplets</em> of examples. Each
+          triplet consists of:
+        </p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            An <strong>anchor</strong> $\mathbf{x}_i^a$: the reference example.
+          </li>
+          <li>
+            A <strong>positive</strong> $\mathbf{x}_i^p$: an example that should
+            be similar to the anchor (e.g. a different photo of the same
+            person).
+          </li>
+          <li>
+            A <strong>negative</strong> $\mathbf{x}_i^n$: an example that should
+            be dissimilar (e.g. a photo of a different person).
+          </li>
+        </ul>
+        <p class="mt-4">
+          The goal is to ensure that the anchor is closer to the positive than
+          to the negative in the embedding space, by at least a margin $\alpha >
+          0$:
+        </p>
+        <div
+          class="my-3 py-3 text-center rounded-lg border border-c3/30 bg-c3/5"
+        >
+          $$\|f(\mathbf{x}_i^a) - f(\mathbf{x}_i^p)\|_2^2 + \alpha \;\lt\;
+          \|f(\mathbf{x}_i^a) - f(\mathbf{x}_i^n)\|_2^2$$
+        </div>
+        <p>
+          The margin $\alpha$ prevents the trivial solution where all embeddings
+          collapse to the same point. It enforces a minimum gap between the
+          positive and negative distances.
+        </p>
+
+        <!-- Figure: triplet learning -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/triplet_learning.svg"
+            alt="Before training: negative is close to anchor and positive is far. After training: positive is pulled close and negative is pushed far away."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            The triplet loss minimises the distance between an anchor and a
+            positive (same identity) while maximising the distance between
+            the anchor and a negative (different identity).
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- The loss -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          The triplet loss
+        </h2>
+        <p>
+          Turning the constraint above into a loss function that we can minimise
+          with gradient descent:
+        </p>
+        <div
+          class="my-3 py-3 px-4 text-center rounded-lg border border-c3/30 bg-c3/5"
+        >
+          $$\mathcal{L} = \sum_{i}^{N} \Big[ \|f(\mathbf{x}_i^a) -
+          f(\mathbf{x}_i^p)\|_2^2 - \|f(\mathbf{x}_i^a) -
+          f(\mathbf{x}_i^n)\|_2^2 + \alpha \Big]_+$$
+        </div>
+        <p>
+          where $[\cdot]_+ = \max(\cdot, 0)$ is the hinge function. The loss is
+          zero when the constraint is satisfied (anchor is closer to positive
+          than negative by at least $\alpha$). It is positive when the
+          constraint is violated, and the gradient pushes the network to fix it.
+        </p>
+        <p class="mt-4">In words, for each triplet:</p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            <strong>Pull</strong> the anchor and positive closer together
+            (decrease $\|f(\mathbf{x}_i^a) - f(\mathbf{x}_i^p)\|_2^2$).
+          </li>
+          <li>
+            <strong>Push</strong> the anchor and negative further apart
+            (increase $\|f(\mathbf{x}_i^a) - f(\mathbf{x}_i^n)\|_2^2$).
+          </li>
+          <li>
+            <strong>Stop</strong> once the gap exceeds the margin $\alpha$ (the
+            hinge clips the loss to zero).
+          </li>
+        </ul>
+
+        <details
+          class="my-6 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-gray-800"
+        >
+          <summary
+            class="px-6 py-4 cursor-pointer text-ink dark:text-white font-medium"
+          >
+            Aside: The hinge function $[\cdot]_+$
+          </summary>
+          <div class="px-6 pb-6 space-y-4 text-gray-700 dark:text-gray-300">
+            <p>
+              The hinge function (also called the positive part or ReLU) is
+              defined as
+            </p>
+            <div class="my-1 py-1 text-center">
+              $$[z]_+ = \max(z, 0) = \begin{cases} z & \text{if } z > 0 \\ 0 &
+              \text{otherwise} \end{cases}$$
+            </div>
+            <p>
+              As we can see, it basically acts like a gate: when its argument is
+              negative (the constraint is already satisfied), the loss
+              contributes nothing and no gradient flows. When its argument is
+              positive (the constraint is violated), the loss equals the amount
+              of violation.
+            </p>
+
+            <h4 class="font-semibold text-ink dark:text-white">
+              Why not just use the raw difference?
+            </h4>
+            <p>
+              Without the hinge, the loss would keep decreasing even after the
+              constraint is satisfied, pushing the positive and negative
+              distances apart indefinitely. The way I see it is that the hinge
+              is telling the network something like
+              <em>"this triplet is good enough, move on to harder ones."</em>
+            </p>
+            <p class="pt-1">
+              Overall, this is important for training efficiency: once a triplet
+              is correctly separated by margin $\alpha$, no computation is
+              wasted on it.
+            </p>
+          </div>
+        </details>
+      </section>
+
+      <!-- PyTorch implementation -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Triplet Loss in PyTorch
+        </h2>
+        <p>
+          Here is a minimal PyTorch implementation. We train a small
+          embedding network on synthetic 2D data with three classes,
+          using the triplet loss to learn an embedding where same-class
+          points cluster together.
+        </p>
+
+        <!-- Gruvbox Light terminal code box -->
+        <div
+          class="my-8 rounded-xl overflow-hidden border border-gray-300 dark:border-gray-700 shadow-lg"
+        >
+          <!-- Title bar -->
+          <div class="bg-[#ebdbb2] px-4 py-2 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#cc241d]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#d79921]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#98971a]"></span>
+            <span class="ml-3 text-xs text-[#7c6f64] font-mono"
+              >triplet_loss_example.py</span
+            >
+          </div>
+          <!-- Code area -->
+          <pre class="!m-0 !p-0 text-sm font-mono leading-relaxed overflow-x-auto"><code class="language-python p-5 block">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torch.optim as optim
+
+
+# ── Synthetic data: 3 clusters in 2D ─────────────────────────────
+
+def sample_triplet(n):
+    """Sample n triplets (anchor, positive, negative) from 3 clusters."""
+    centres = torch.tensor([[-2.0, 0.0], [2.0, 0.0], [0.0, 3.0]])
+
+    # Pick anchor class, then sample anchor + positive from same class
+    cls = torch.randint(0, 3, (n,))
+    anchor   = centres[cls] + 0.5 * torch.randn(n, 2)
+    positive = centres[cls] + 0.5 * torch.randn(n, 2)
+
+    # Pick a different class for the negative
+    neg_cls = (cls + torch.randint(1, 3, (n,))) % 3
+    negative = centres[neg_cls] + 0.5 * torch.randn(n, 2)
+
+    return anchor, positive, negative
+
+
+# ── Embedding network ─────────────────────────────────────────────
+
+class EmbeddingNet(nn.Module):
+    def __init__(self, embed_dim=16):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(2, 64),
+            nn.ReLU(),
+            nn.Linear(64, embed_dim),
+        )
+
+    def forward(self, x):
+        """Map input to unit-normalised embedding."""
+        e = self.net(x)
+        return F.normalize(e, p=2, dim=-1)  # ||f(x)||_2 = 1
+
+
+# ── Triplet loss ──────────────────────────────────────────────────
+
+def triplet_loss(anchor, positive, negative, alpha=0.2):
+    """
+    L = sum[ ||f(a) - f(p)||^2 - ||f(a) - f(n)||^2 + alpha ]+
+    """
+    d_pos = (anchor - positive).pow(2).sum(dim=-1)  # ||f(a) - f(p)||^2
+    d_neg = (anchor - negative).pow(2).sum(dim=-1)  # ||f(a) - f(n)||^2
+    losses = torch.clamp(d_pos - d_neg + alpha, min=0)  # hinge [·]+
+    return losses.mean()
+
+
+# ── Training loop ─────────────────────────────────────────────────
+
+model = EmbeddingNet()
+optimizer = optim.Adam(model.parameters(), lr=1e-3)
+alpha = 0.2  # margin
+
+for step in range(3000):
+    a, p, n = sample_triplet(256)
+
+    # Embed all three
+    e_a = model(a)
+    e_p = model(p)
+    e_n = model(n)
+
+    loss = triplet_loss(e_a, e_p, e_n, alpha)
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+    if (step + 1) % 500 == 0:
+        # Fraction of triplets where constraint is satisfied
+        with torch.no_grad():
+            d_p = (e_a - e_p).pow(2).sum(-1)
+            d_n = (e_a - e_n).pow(2).sum(-1)
+            acc = (d_p + alpha < d_n).float().mean()
+        print(f"Step {step+1:4d} | loss = {loss.item():.4f} | triplet acc = {acc.item():.2%}")</code></pre>
+        </div>
+
+        <p>
+          A few things to notice:
+        </p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            <code class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">F.normalize(e, p=2, dim=-1)</code>
+            projects embeddings onto the unit sphere, enforcing
+            $\|f(\mathbf{x})\|_2 = 1$.
+          </li>
+          <li>
+            <code class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">torch.clamp(..., min=0)</code>
+            implements the hinge $[\cdot]_+$. Triplets that already
+            satisfy the margin contribute zero loss and zero gradient.
+          </li>
+          <li>
+            The margin
+            <code class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono">alpha = 0.2</code>
+            is a hyperparameter. Larger values demand more separation
+            between positives and negatives; smaller values are easier to
+            satisfy but produce less discriminative embeddings.
+          </li>
+          <li>
+            We track <em>triplet accuracy</em> (fraction of triplets
+            where $d_{\text{pos}} + \alpha &lt; d_{\text{neg}}$) as a
+            training diagnostic.
+          </li>
+        </ul>
+      </section>
+
+      <!-- References -->
+      <section
+        class="border-t border-gray-200 dark:border-gray-800 pt-12 mt-12"
+      >
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          References
+        </h2>
+        <ol
+          class="space-y-3 ml-4 list-decimal text-sm text-gray-600 dark:text-gray-400"
+        >
+          <li id="ref-schroff2015">
+            Schroff, F., Kalenichenko, D. &amp; Philbin, J. (2015).
+            <em
+              >FaceNet: A unified embedding for face recognition and
+              clustering.</em
+            >
+            Proceedings of the IEEE Conference on Computer Vision and Pattern
+            Recognition (CVPR), 815&ndash;823.
+            <a
+              href="https://arxiv.org/abs/1503.03832"
+              class="text-c3 hover:text-c2 transition-colors"
+              >link</a
+            >
+          </li>
+        </ol>
+      </section>
+
+      <!-- Navigation -->
+      <nav
+        class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm"
+      >
+        <a href="nce.html" class="text-muted hover:text-c2 transition-colors"
+          >&larr; Noise-Contrastive Estimation</a
+        >
+        <a
+          href="info_nce.html"
+          class="text-muted hover:text-c2 transition-colors"
+          >InfoNCE Loss &rarr;</a
+        >
+      </nav>
+    </article>
+  </body>
+</html>
