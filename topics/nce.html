@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Noise-Contrastive Estimation — Self-Supervised Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+            colors: {
+              ink: "#1a1a2e",
+              surface: "#f8f9fc",
+              muted: "#64748b",
+              c1: "#462C7D",
+              c2: "#831C91",
+              c3: "#D552A3",
+              c4: "#FF70BF",
+            },
+          },
+        },
+      };
+    </script>
+    <script src="../theme.js"></script>
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [["$", "$"]],
+          displayMath: [["$$", "$$"]],
+        },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body
+    class="bg-surface text-ink font-sans antialiased dark:bg-[#0f0f17] dark:text-gray-100"
+  >
+    <!-- Theme toggle -->
+    <button
+      onclick="toggleTheme()"
+      class="fixed top-5 right-5 z-50 w-10 h-10 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center hover:bg-black/20 dark:hover:bg-white/20 transition-colors"
+    >
+      <svg
+        class="w-5 h-5 hidden dark:block text-white"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+        />
+      </svg>
+      <svg
+        class="w-5 h-5 block dark:hidden text-ink"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
+        />
+      </svg>
+    </button>
+
+    <article class="max-w-3xl mx-auto px-6 py-20">
+      <!-- Back link -->
+      <a
+        href="../index.html"
+        class="text-sm text-muted hover:text-c2 transition-colors"
+        >&larr; Back to syllabus</a
+      >
+
+      <!-- Title -->
+      <header class="mt-8 mb-8">
+        <p class="text-sm text-c3 font-medium uppercase tracking-widest mb-3">
+          Self-Supervised Learning
+        </p>
+        <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-4">
+          Noise-Contrastive Estimation
+        </h1>
+        <p class="text-lg text-muted leading-relaxed">
+          Estimating unnormalised statistical models by learning to distinguish
+          data from noise.
+        </p>
+      </header>
+
+      <!-- Content -->
+      <div
+        class="space-y-12 text-gray-700 dark:text-gray-300 leading-relaxed text-[17px]"
+      >
+        <!-- Opening quote -->
+        <blockquote class="border-l-4 border-c3 pl-6 italic text-muted">
+          "The idea is to perform nonlinear logistic regression to discriminate
+          between the observed data and some artificially generated noise, using
+          the model log-density function in the regression nonlinearity."
+        </blockquote>
+      </div>
+
+      <!-- Introduction -->
+      <section class="mt-16">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Introduction
+        </h2>
+        <p>
+          <a
+            href="#ref-gutmann2010"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Gutmann and Hyv&auml;rinen (2010)</a
+          >
+          consider the problem of estimating
+          <em class="hl-c4">unnormalised statistical models</em>. Before diving
+          into their solution, we need to understand what this problem actually
+          involves. We will unpack four ideas: <b>(1)</b> What an unnormalised
+          model is; <b>(2)</b>What it means to observe data from an unknown
+          density; <b>(3)</b> How we structure our search with a parameterised
+          family; <b>(4)</b> And what it means for the true density to live
+          inside that family.
+        </p>
+      </section>
+
+      <!-- Unnormalised models -->
+      <section class="mt-16">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          (1) What is an unnormalised statistical model?
+        </h3>
+        <p>
+          A
+          <span class="hl-c2"
+            >probability density function must integrate to one</span
+          >. This is the basic rule that makes probabilities meaningful: if we
+          sum up the likelihood of every possible outcome, the total must be
+          exactly one.
+        </p>
+
+        <p class="mt-4">
+          In many practical settings, however, we can only write down a function
+          that tells us the <em>relative</em> likelihood of different inputs. We
+          call this function the <em class="hl-c4">unnormalised model</em> and
+          denote it $p_m^0(\mathbf{x};\alpha)$. Let us break this notation
+          apart:
+        </p>
+
+        <ul class="mt-4 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            $\mathbf{x} \in \mathbb{R}^n$ is the <strong>input vector</strong>.
+            What $\mathbf{x}$ represents depends on the domain. It could be a
+            vector of pixel intensities in an image, a sequence of word
+            embeddings, sensor readings from a robot, or any other
+            high-dimensional observation we want to model.
+          </li>
+          <li>
+            $\alpha$ is the <strong>parameter vector</strong> that controls the
+            shape of the model. For a Gaussian, $\alpha$ would contain the mean
+            and covariance. For a neural network, $\alpha$ would be the
+            collection of all weights and biases. Changing $\alpha$ changes
+            which inputs the model considers likely.
+          </li>
+          <li>
+            $p_m^0(\mathbf{x};\alpha)$ is the
+            <strong>unnormalised score</strong> that the model assigns to input
+            $\mathbf{x}$. The superscript $0$ distinguishes it from the
+            normalised density $p_m$; it signals that this is the "raw" form
+            before dividing by $Z(\alpha)$. It is always non-negative, and
+            higher values mean the model considers $\mathbf{x}$ more plausible.
+            Crucially, these scores do not need to sum (or integrate) to one
+            across all possible $\mathbf{x}$.
+          </li>
+        </ul>
+
+        <p class="mt-6">
+          To turn these raw scores into a valid probability density, we divide
+          by the normalisation constant (also called the
+          <em>partition function</em>):
+        </p>
+        <div
+          class="my-3 py-3 text-center rounded-lg border border-c3/30 bg-c3/5"
+        >
+          $$p_m(\mathbf{x};\alpha) = \frac{p_m^0(\mathbf{x};\alpha)}{Z(\alpha)},
+          \qquad Z(\alpha) = \int p_m^0(\mathbf{u};\alpha)\,d\mathbf{u}$$
+        </div>
+        <p>
+          Here $Z(\alpha)$ is simply the total area under the unnormalised
+          curve. After dividing by $Z(\alpha)$, the resulting function
+          $p_m(\mathbf{x};\alpha)$ integrates to one and is a proper density.
+        </p>
+
+        <p class="mt-4">
+          The difficulty is that computing $Z(\alpha)$ requires evaluating an
+          integral over the entire input space. In low dimensions this may be
+          feasible, but when $\mathbf{x}$ lives in a high-dimensional space
+          (images, audio, text), the integral quickly becomes intractable.
+        </p>
+
+        <p class="mt-4">
+          This is not a minor inconvenience; it is the central obstacle that NCE
+          is designed to overcome. The problem arises across many model
+          families, including Markov random fields, energy-based models, and
+          deep generative networks.
+        </p>
+
+        <!-- Figure: unnormalised vs normalised -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/unnormalised_model.svg"
+            alt="Side-by-side comparison of an unnormalised model (left) whose area under the curve is not one, and the normalised density (right) obtained by dividing by Z(alpha)."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            An unnormalised model (left) assigns scores that do not integrate to
+            one. Dividing by the partition function $Z(\alpha)$ yields a valid
+            probability density (right).
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- Unknown density -->
+      <section class="mt-16">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          (2) The unknown data density
+        </h3>
+        <p>
+          Suppose we observe $T$ samples of a random vector $\mathbf{x} \in
+          \mathbb{R}^n$, collected into a dataset $\mathbf{X} = (\mathbf{x}_1,
+          \dots, \mathbf{x}_T)$. These samples were generated by some process
+          whose probability density we denote $p_d(\mathbf{x})$. We cannot
+          evaluate $p_d$ directly; that is,
+          <span class="hl-c2"
+            >all we have access to are the samples themselves</span
+          >.
+        </p>
+        <p class="mt-4">
+          The task of <em>density estimation</em> is to use these samples to
+          learn a model that approximates $p_d$. In other words, we want to find
+          a function that tells us how likely any given $\mathbf{x}$ is under
+          the data-generating process, using only the finite set of observations
+          we have collected.
+        </p>
+
+        <!-- Figure: unknown density -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/unknown_density.svg"
+            alt="Scattered data points along the x-axis with a dashed curve and question mark representing the unknown data density p_d."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            We observe samples (dots) but do not know the density $p_d$ that
+            generated them. The dashed curve represents the true but unknown
+            density.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- Parameterised families -->
+      <section class="mt-16">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          (3) Parameterised families
+        </h3>
+        <p>
+          To make the estimation problem tractable, we choose a
+          <em>parameterised family</em> of candidate densities
+          $\{p_m(\mathbf{x};\alpha)\}_\alpha$, where $\alpha$ is a vector of
+          parameters. Each value of $\alpha$ produces a different density.
+          Changing $\alpha$ changes the shape of the model: it might shift a
+          peak, widen a mode, or redistribute probability mass across the input
+          space.
+        </p>
+        <p class="mt-4">
+          The estimation problem then reduces to a search:
+          <em
+            >which value of $\alpha$ makes $p_m(\mathbf{x};\alpha)$ best match
+            the observed data?
+          </em>
+        </p>
+
+        <!-- Figure: parameterised family -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/parameterised_family.svg"
+            alt="Multiple candidate density curves overlaid on data points. Two dashed curves fit poorly; one solid green curve labelled alpha-star fits well."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            A parameterised family of densities. Each value of $\alpha$ produces
+            a different candidate. The task is to find the $\alpha$ whose
+            density best matches the data.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- True parameters -->
+      <section class="mt-16">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          (4) The true parameters
+        </h3>
+        <p>
+          We make one key assumption: the true data density
+          <span class="hl-c4">belongs to our model family</span>. Formally,
+          there exists some parameter vector $\alpha^*$ such that
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$p_d(\mathbf{x}) = p_m(\mathbf{x};\alpha^*)$$
+        </div>
+        <p>
+          This is the <em>well-specified</em> (or <em>realisable</em>) setting.
+          It means the
+          <span class="hl-c4"
+            >model family is rich enough to contain the true density as one of
+            its members</span
+          >. The goal of estimation is to recover $\alpha^*$ from the observed
+          data.
+        </p>
+        <p class="mt-4">
+          With all four pieces in place, we can now state the problem precisely:
+          given samples from an unknown density $p_d$, and given a parameterised
+          family of unnormalised models $\{p_m^0(\mathbf{x};\alpha)\}_\alpha$,
+          find the parameters $\alpha^*$ without having to compute the
+          intractable partition function $Z(\alpha)$.
+        </p>
+      </section>
+
+      <!-- The normalisation constraint -->
+      <section class="mt-16">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          The normalisation constraint
+        </h2>
+        <p>
+          Any solution $\hat{\alpha}$ to this estimation problem must yield a
+          properly normalised density $p_m(.;\hat{\alpha})$, meaning
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$\int p_m(\mathbf{u};\hat{\alpha})\,d\mathbf{u} = 1$$
+        </div>
+        <p>
+          Here $\hat{\alpha}$ denotes our <em>estimate</em> of the true
+          parameters $\alpha^*$. The hat notation signals that $\hat{\alpha}$
+          <span class="hl-c4"
+            >is a quantity we compute from data, as opposed to the fixed but
+            unknown ground truth $\alpha^*$</span
+          >. A good estimator produces an $\hat{\alpha}$ that is close to
+          $\alpha^*$.
+        </p>
+        <p class="mt-4">
+          This normalisation requirement defines a constraint on the
+          optimisation problem. In principle, the constraint can always be
+          satisfied by dividing by $Z(\alpha)$ as we saw earlier. In practice,
+          however, computing $Z(\alpha)$ is the very thing we cannot do.
+        </p>
+      </section>
+
+      <!-- Why not MLE? -->
+      <section class="mt-16">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Why not maximum likelihood?
+        </h2>
+        <p>
+          A natural first idea would be to treat $Z(\alpha)$ as an additional
+          parameter of the model and estimate it alongside $\alpha$ using
+          Maximum Likelihood Estimation (MLE). This does not work: the
+          likelihood can be made arbitrarily large by letting $Z(\alpha)$
+          approach zero, so MLE has no finite optimum.
+        </p>
+
+        <details
+          class="my-6 bg-gray-50 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-gray-800"
+        >
+          <summary
+            class="px-6 py-4 cursor-pointer text-ink dark:text-white font-medium"
+          >
+            Aside: Maximum Likelihood Estimation (MLE)
+          </summary>
+          <div class="px-6 pb-6 space-y-4 text-gray-700 dark:text-gray-300">
+            <p>
+              MLE is the most widely used principle for fitting a statistical
+              model to data. Given observed samples $\mathbf{x}_1, \dots,
+              \mathbf{x}_T$ and a model density $p_m(\mathbf{x};\alpha)$, MLE
+              chooses the parameters that make the observed data as probable as
+              possible:
+            </p>
+            <div class="my-4 py-3 text-center">
+              $$\hat{\alpha}_{\text{MLE}} = \arg\max_\alpha \prod_{t=1}^{T}
+              p_m(\mathbf{x}_t;\alpha)$$
+            </div>
+            <p>
+              Taking the logarithm (which does not change the maximiser) gives
+              the more common form:
+            </p>
+            <div class="my-4 py-3 text-center">
+              $$\hat{\alpha}_{\text{MLE}} = \arg\max_\alpha \sum_{t=1}^{T} \log
+              p_m(\mathbf{x}_t;\alpha)$$
+            </div>
+
+            <h4 class="font-semibold text-ink dark:text-white">
+              Why does MLE fail for unnormalised models?
+            </h4>
+            <p>
+              Substituting $p_m(\mathbf{x};\alpha) = p_m^0(\mathbf{x};\alpha) /
+              Z(\alpha)$ into the log-likelihood gives
+            </p>
+            <div class="my-4 py-3 text-center">
+              $$\sum_{t=1}^{T} \log p_m^0(\mathbf{x}_t;\alpha) - T \log
+              Z(\alpha)$$
+            </div>
+            <p>
+              If we treat $Z(\alpha)$ as a free parameter (instead of computing
+              it from the integral), nothing prevents the optimiser from setting
+              $Z(\alpha) \to 0$. This makes $-T\log Z(\alpha) \to +\infty$, so
+              the objective grows without bound. MLE therefore has no finite
+              solution in this setting.
+            </p>
+          </div>
+        </details>
+        <p class="mt-4">
+          This failure has motivated methods that estimate the model directly
+          through $p_m^0(.;\alpha)$, bypassing the integral that defines
+          $Z(\alpha)$. Two prominent examples are
+          <em>contrastive divergence</em>
+          (<a
+            href="#ref-hinton2002"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Hinton, 2002</a
+          >) and <em>score matching</em> (<a
+            href="#ref-hyvarinen2005"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Hyv&auml;rinen, 2005</a
+          >).
+        </p>
+        <p class="mt-4">
+          <a
+            href="#ref-gutmann2010"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Gutmann and Hyv&auml;rinen (2010)</a
+          >
+          propose a different approach. Their key insight is to
+          <span class="hl-c4"
+            >recast density estimation as a binary classification problem</span
+          >: learn to discriminate between samples from the true data
+          distribution $\mathbf{x}$ and samples from an artificially generated
+          noise distribution $\mathbf{y}$. Both the parameters $\alpha$ and the
+          normalisation constant can be estimated by maximising the same
+          objective function. Because the method relies on noise with which the
+          data is contrasted, they call it
+          <em>noise-contrastive estimation</em> (NCE).
+        </p>
+      </section>
+
+      <!-- ===== NCE SECTION ===== -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Noise-Contrastive Estimation (NCE)
+        </h2>
+      </section>
+
+      <!-- Definition of the estimator -->
+      <section class="mt-8">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          Definition of the estimator
+        </h3>
+        <p>
+          We saw that treating $Z(\alpha)$ as a free parameter breaks MLE. NCE
+          takes a different route: instead of estimating $Z(\alpha)$ through an
+          integral, it absorbs the normalisation constant into the model as a
+          learnable parameter. Concretely, we define
+        </p>
+        <div
+          class="my-3 py-3 text-center rounded-lg border border-c3/30 bg-c3/5"
+        >
+          $$\ln p_m(.;\theta) = \ln p_m^0(.;\alpha) + c$$
+        </div>
+        <p><b>Why work in log-space?</b></p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            Normalisation means dividing by $Z(\alpha)$: $\;p_m = p_m^0 /
+            Z(\alpha)$.
+          </li>
+          <li>
+            Taking logs turns the division into a subtraction: $\;\ln p_m = \ln
+            p_m^0 - \ln Z(\alpha)$.
+          </li>
+          <li>
+            So the scalar $c$ plays the role of $-\ln Z(\alpha)$, and the
+            additive form is simply the log-space version of dividing by the
+            partition function.
+          </li>
+        </ul>
+        <p class="mt-4">
+          Here $\theta = \{\alpha, c\}$ groups together the original model
+          parameters $\alpha$ and the new scalar $c$. The parameter $c$ serves
+          as an estimate of the negative log-partition function, i.e. $c \approx
+          -\ln Z(\alpha)$. Note that
+          <span class="hl-c2"
+            >$p_m(.;\theta)$ will only integrate to one for some specific choice
+            of $c$; for all other values it remains unnormalised.</span
+          >
+          The estimation procedure itself will drive $c$ toward the correct
+          value.
+        </p>
+
+        <p class="mt-4">
+          Next, we introduce a <em>noise distribution</em> $p_n(.)$ from which
+          we can both sample and evaluate the density. Denote by $X =
+          (\mathbf{x}_1, \dots, \mathbf{x}_T)$ the observed dataset, consisting
+          of $T$ observations of $\mathbf{x}$, and by $Y = (\mathbf{y}_1, \dots,
+          \mathbf{y}_T)$ an artificially generated dataset of noise $\mathbf{y}$
+          with distribution $p_n(.)$.
+        </p>
+
+        <p class="mt-4">
+          The NCE estimator $\hat{\theta}_T$ is defined as the $\theta$ that
+          maximises the following objective function:
+        </p>
+        <div class="my-3 py-3 px-4 rounded-lg border border-c3/30 bg-c3/5">
+          <div class="py-1 text-center">
+            $$J_T(\theta) = \frac{1}{2T} \sum_{t} \Big[ \ln
+            h(\mathbf{x}_t;\theta) + \ln \big(1 - h(\mathbf{y}_t;\theta)\big)
+            \Big]$$
+          </div>
+        </div>
+        <p class="text-sm text-muted">where</p>
+        <div class="my-3 py-3 px-4 rounded-lg border border-c3/30 bg-c3/5">
+          <div class="py-1 text-center">
+            $$h(\mathbf{u};\theta) = \frac{1}{1 + \exp[-G(\mathbf{u};\theta)]}$$
+          </div>
+          <div class="py-1 text-center">
+            $$G(\mathbf{u};\theta) = \ln p_m(\mathbf{u};\theta) - \ln
+            p_n(\mathbf{u})$$
+          </div>
+        </div>
+        <p>
+          The function
+          <span class="hl-c3">$h(\mathbf{u};\theta)$</span> is the logistic
+          sigmoid applied to the log-ratio
+          <span class="hl-c1">$G(\mathbf{u};\theta)$</span>. If we denote the
+          logistic function by $\sigma(.)$, we can write
+          <span class="hl-c3">$h(\mathbf{u};\theta)$</span> $=$ $\sigma($<span
+            class="hl-c1"
+            >$G(\mathbf{u};\theta)$</span
+          >$)$.
+        </p>
+
+        <p class="mt-4">
+          Intuitively,
+          <span class="hl-c1">$G(\mathbf{u};\theta)$</span> compares
+          <u
+            >how likely a point $\mathbf{u}$ is under the model versus under the
+            noise</u
+          >.
+        </p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            When the model assigns higher density than the noise,
+            <span class="hl-c1">$G$</span> is positive and <br />
+            <span class="hl-c3">$h$</span> is close to 1.
+          </li>
+          <li>
+            When the noise assigns higher density,
+            <span class="hl-c1">$G$</span> is negative and
+            <span class="hl-c3">$h$</span> is close to 0.
+          </li>
+        </ul>
+        <p class="mt-4">
+          The objective $J_T$ rewards the model for correctly assigning high $h$
+          to data points and low $h$ to noise points. Take a look at the figure
+          below which illustrates this process:
+        </p>
+
+        <!-- Figure: NCE objective -->
+        <figure class="my-10 flex flex-col items-center">
+          <img
+            src="../figures/build/nce_objective.svg"
+            alt="Illustration of the NCE objective: top panel shows overlapping model and noise densities, middle panel shows a gradient bar for h(u;theta) from 1 (green, where model dominates) to 0 (red, where noise dominates), bottom panel shows data points clustered where h is high and noise points where h is low."
+            class="w-full max-w-2xl"
+          />
+          <figcaption class="mt-3 text-sm text-muted text-center max-w-xl">
+            The NCE objective as binary classification. <strong>Top:</strong>
+            the model density $p_m$ and noise density $p_n$.
+            <strong>Middle:</strong> the classifier output
+            $h(\mathbf{u};\theta)$, which is close to 1 where $p_m > p_n$ and
+            close to 0 where $p_n > p_m$. <strong>Bottom:</strong> data points
+            should fall in the high-$h$ region, noise points in the low-$h$
+            region.
+          </figcaption>
+        </figure>
+
+        <p class="mt-4">
+          Notice that $p_m(\mathbf{u};\theta)$ and $p_n(\mathbf{u})$ play very
+          different roles. The model density $p_m$ is what we are trying to
+          learn; its shape changes as we update $\theta$. The noise density
+          $p_n$, on the other hand, is fixed and known.
+          <span class="hl-c4"
+            >We choose it ourselves (for example, a Gaussian)</span
+          >
+          and use it to generate the artificial samples $Y$. The classifier $h$
+          succeeds when the model density is high where data actually appears
+          and low everywhere else, which is exactly what a good density estimate
+          should do.
+        </p>
+      </section>
+
+      <!-- Connection to supervised learning -->
+      <section class="mt-16">
+        <h3 class="text-xl font-semibold text-ink dark:text-white mb-4">
+          Connection to supervised learning
+        </h3>
+        <p>
+          The objective $J_T$ may look familiar: it is the log-likelihood of a
+          logistic regression model that discriminates the observed data $X$
+          from the noise $Y$. This connection to supervised learning provides
+          the central intuition behind NCE:
+          <span class="hl-c4"
+            >by learning to tell data apart from noise, we learn the statistical
+            structure of the data itself</span
+          >.
+        </p>
+
+        <p class="mt-4">
+          To make this connection explicit, consider the union of both datasets,
+          $U = (\mathbf{u}_1, \dots, \mathbf{u}_{2T})$, and assign each point a
+          binary class label $C_t$:
+        </p>
+        <ul class="mt-2 ml-6 space-y-1 list-disc text-[17px]">
+          <li>
+            $C_t = 1$ if $\mathbf{u}_t \in X$ $\rightarrow$ the point came from
+            the <b>data</b>
+          </li>
+          <li>
+            $C_t = 0$ if $\mathbf{u}_t \in Y$ $\rightarrow$ the point came from
+            the <b>noise</b>
+          </li>
+        </ul>
+
+        <p class="mt-4">
+          Since the data density $p_d$ is unknown, we model the
+          class-conditional density for $C = 1$ with our parametric model
+          $p_m(.;\theta)$. The class-conditional densities are:
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$p(\mathbf{u} \mid C = 1;\theta) = p_m(\mathbf{u};\theta), \qquad
+          p(\mathbf{u} \mid C = 0) = p_n(\mathbf{u})$$
+        </div>
+
+        <p>
+          Because we draw $T$ samples from each class, the prior probabilities
+          are equal: $P(C = 1) = P(C = 0) = 1/2$. We can now apply Bayes' rule
+          to compute the posterior probability that a point $\mathbf{u}$ came
+          from the data. Recall that Bayes' rule states:
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$P(C = 1 \mid \mathbf{u};\theta) = \frac{p(\mathbf{u} \mid C =
+          1;\theta)\, P(C = 1)}{p(\mathbf{u})}$$
+        </div>
+        <p>
+          The denominator $p(\mathbf{u})$ is the total probability of observing
+          $\mathbf{u}$ regardless of its class. By the law of total probability:
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$p(\mathbf{u}) = p(\mathbf{u} \mid C = 1;\theta)\, P(C = 1) +
+          p(\mathbf{u} \mid C = 0)\, P(C = 0)$$
+        </div>
+        <p>
+          Substituting the class-conditionals $p(\mathbf{u} \mid C = 1;\theta) =
+          p_m(\mathbf{u};\theta)$ and $p(\mathbf{u} \mid C = 0) =
+          p_n(\mathbf{u})$, together with the equal priors $P(C = 1) = P(C = 0)
+          = 1/2$:
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$P(C = 1 \mid \mathbf{u};\theta) = \frac{p_m(\mathbf{u};\theta) \cdot
+          \tfrac{1}{2}}{p_m(\mathbf{u};\theta) \cdot \tfrac{1}{2} +
+          p_n(\mathbf{u}) \cdot \tfrac{1}{2}}$$
+        </div>
+        <p>
+          The $\tfrac{1}{2}$ factors cancel in numerator and denominator,
+          giving:
+        </p>
+        <div class="my-3 py-3 px-4 rounded-lg border border-c3/30 bg-c3/5">
+          <div class="py-1 text-center">
+            $$P(C = 1 \mid \mathbf{u};\theta) =
+            \frac{p_m(\mathbf{u};\theta)}{p_m(\mathbf{u};\theta) +
+            p_n(\mathbf{u})} = h(\mathbf{u};\theta)$$
+          </div>
+          <div class="py-1 text-center">
+            $$P(C = 0 \mid \mathbf{u};\theta) = 1 - h(\mathbf{u};\theta)$$
+          </div>
+        </div>
+
+        <p>
+          The class labels $C_t$ are Bernoulli-distributed, so the
+          log-likelihood of the parameters $\theta$ over the combined dataset is
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$\ell(\theta) = \sum_{t} \Big[ C_t \ln P(C_t = 1 \mid
+          \mathbf{u}_t;\theta) + (1 - C_t) \ln P(C_t = 0 \mid
+          \mathbf{u}_t;\theta) \Big]$$
+        </div>
+
+        <p>
+          Substituting $C_t = 1$ for the data points and $C_t = 0$ for the noise
+          points, this becomes
+        </p>
+        <div class="my-1 py-1 text-center">
+          $$\ell(\theta) = \sum_{t} \Big[ \ln h(\mathbf{x}_t;\theta) + \ln
+          \big(1 - h(\mathbf{y}_t;\theta)\big) \Big]$$
+        </div>
+
+        <p>
+          which is, up to the factor $1/2T$, exactly our objective
+          $J_T(\theta)$. In other words,
+          <span class="hl-c4"
+            >maximising the NCE objective is equivalent to fitting a logistic
+            regression that classifies data versus noise</span
+          >.
+        </p>
+      </section>
+
+      <!-- Why normalisation is not needed -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          But why does this avoid normalisation?
+        </h2>
+        <p>
+          When I was first studying the NCE paper, this was the part that
+          confused me the most. We start with a model $p_m^0(.;\alpha)$ that
+          does not integrate to one, we train a classifier to tell data from
+          noise, and somehow we end up with a properly normalised density.
+        </p>
+        <p class="mt-4">
+          I kept asking myself: <em>where did the normalisation come from?</em>
+        </p>
+        <p class="mt-4">
+          Here is the intuition that helped me to understand. The key
+          observation is that
+          <span class="hl-c4"
+            >NCE never needs to evaluate $p_m$ in isolation</span
+          >. The objective only ever uses the <em>ratio</em> between the model
+          density and the noise density, $G(\mathbf{u};\theta) = \ln
+          p_m(\mathbf{u};\theta) - \ln p_n(\mathbf{u})$. This ratio is what the
+          classifier sees.
+        </p>
+        <p class="mt-4">
+          Now consider what happens if the model is incorrectly normalised:
+        </p>
+        <ul class="mt-3 ml-6 space-y-4 list-disc text-[17px]">
+          <li>
+            If $p_m$ is <strong>too large</strong> (the model overestimates
+            densities everywhere):
+            <ul class="mt-2 ml-6 space-y-1 list-['→'] text-[16px]">
+              <li>The ratio $p_m / p_n$ will be inflated.</li>
+              <li>
+                The classifier will assign $h \approx 1$ to <em>everything</em>,
+                including noise points.
+              </li>
+              <li>
+                This hurts the second term of the objective, $\ln(1 -
+                h(\mathbf{y}_t;\theta))$, which wants $h$ to be small on noise.
+              </li>
+            </ul>
+          </li>
+          <li>
+            If $p_m$ is <strong>too small</strong> (the model underestimates
+            densities):
+            <ul class="mt-2 ml-6 space-y-1 list-['→'] text-[16px]">
+              <li>The ratio $p_m / p_n$ will be deflated.</li>
+              <li>
+                The classifier will assign $h \approx 0$ everywhere, including
+                data points.
+              </li>
+              <li>
+                This hurts the first term, $\ln h(\mathbf{x}_t;\theta)$, which
+                wants $h$ to be large on data.
+              </li>
+            </ul>
+          </li>
+        </ul>
+        <p class="mt-4">
+          The only way to maximise <em>both</em> terms simultaneously is for
+          $p_m$ to be high where the data actually lives and low where only
+          noise appears. This forces the model to assign the right amount of
+          total probability mass, not too much, not too little. >.
+        </p>
+        <p class="mt-4">
+          In other words,
+          <span class="hl-c4"
+            >correct normalisation emerges as a consequence of optimal
+            classification, not as an explicit constraint</span
+          >
+        </p>
+        <p class="mt-4">
+          This is why the learnable parameter $c$, which controls the overall
+          scale of $p_m$ (remember that $\theta = \{\alpha, c\}$), converges to
+          $-\ln Z(\alpha)$ at the optimum. The classifier "discovers" the right
+          normalisation constant because any other value would make the
+          classification worse.
+        </p>
+      </section>
+
+      <!-- Properties of the estimator -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Properties of the estimator
+        </h2>
+        <p>
+          <em
+            >But why does maximising $J_T$ actually recovers the true
+            density?</em
+          >
+        </p>
+        <p class="mt-2">
+          <a
+            href="#ref-gutmann2010"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Gutmann and Hyv&auml;rinen (2010)</a
+          >
+          prove three key results. We state them informally here; the full
+          proofs can be found in the original paper.
+        </p>
+
+        <h4 class="font-semibold text-ink dark:text-white my-4">
+          1. The objective has the right optimum
+        </h4>
+        <p>
+          In the infinite-data limit, the population objective $J(\theta)$
+          attains its maximum when $p_m(.;\theta) = p_d(.)$, i.e. when the model
+          matches the true data density. Moreover, there are no other extrema,
+          provided that
+          <span class="hl-c4"
+            >the noise density $p_n$ is nonzero wherever the data density $p_d$
+            is nonzero</span
+          >. This condition is easy to satisfy by choosing a broad noise
+          distribution such as a Gaussian.
+        </p>
+        <p class="mt-4">
+          A crucial point: this result holds
+          <em>without imposing any normalisation constraint</em>. Unlike MLE
+          (where $\exp(f)$ must integrate to one), the NCE objective
+          automatically finds a properly normalised solution. The estimation
+          procedure learns both the shape of the density ($\alpha$) and the
+          correct normalisation constant ($c$) simultaneously.
+        </p>
+
+        <h4 class="font-semibold text-ink dark:text-white my-3">
+          2. Consistency
+        </h4>
+        <p>
+          As the number of samples $T$ grows, the NCE estimator $\hat{\theta}_T$
+          converges in probability to the true parameters $\theta^*$. In other
+          words, given enough data, NCE recovers the correct model, including
+          the correct value of the log-normalisation constant $c$.
+        </p>
+
+        <h4 class="font-semibold text-ink dark:text-white my-3">
+          3. Asymptotic normality
+        </h4>
+        <p>
+          For large $T$, the estimation error $\sqrt{T}(\hat{\theta}_T -
+          \theta^*)$ is approximately Gaussian with mean zero. This means we can
+          construct confidence intervals and quantify uncertainty, just as with
+          MLE. Furthermore, if the model is powerful enough to represent $p_d$
+          exactly, the parameter $c$ converges to the true value of $-\ln
+          Z(\alpha)$, so the model effectively
+          <em>self-normalises</em>.
+        </p>
+      </section>
+
+      <!-- Summary -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          Summary
+        </h2>
+        <p>
+          Noise-contrastive estimation (<a
+            href="#ref-gutmann2010"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Gutmann and Hyv&auml;rinen, 2010</a
+          >) provides a way to learn unnormalised probability distributions
+          without ever computing the intractable partition function. Here is the
+          full picture (<a
+            href="#ref-balestriero2023"
+            class="text-c3 hover:text-c2 transition-colors"
+            >Balestriero et al., 2023</a
+          >):
+        </p>
+
+        <ol class="mt-4 ml-6 space-y-4 list-decimal text-[17px]">
+          <li>
+            <strong>Setup.</strong> We observe i.i.d. samples $\mathbf{x}_1,
+            \dots, \mathbf{x}_T$ from an unknown distribution $p_d$. We want to
+            approximate $p_d$ with a parametric function $f_\theta > 0$ without
+            enforcing $\int f_\theta(\mathbf{x})\,d\mathbf{x} = 1$ during
+            training.
+          </li>
+          <li>
+            <strong>Introduce noise.</strong> We draw noise samples
+            $\boldsymbol{\varepsilon} \sim p_\varepsilon$ and form a mixture:
+            flip a Bernoulli coin $T \sim \mathcal{B}(s)$ with $s \in (0,1)$,
+            then observe $V = \mathbf{x}$ if $T = 1$ (data) or $V =
+            \boldsymbol{\varepsilon}$ if $T = 0$ (noise).
+          </li>
+          <li>
+            <strong>Apply Bayes' rule.</strong> Writing $\eta = (1 - s)/s$ for
+            the noise-to-data ratio, the posterior probability that a sample
+            $\mathbf{v}$ came from the data is
+            <div class="my-1 py-1 text-center">
+              $$p(T = 1 \mid V = \mathbf{v}) = \frac{p(\mathbf{v} \mid T =
+              1)}{p(\mathbf{v} \mid T = 1) + \eta\, p(\mathbf{v} \mid T = 0)}$$
+            </div>
+          </li>
+          <li>
+            <strong>Parametrise.</strong> We model $p(\mathbf{v} \mid T = 1) =
+            f_\theta(\mathbf{v})\exp(c)$ with learnable parameters $\{\theta,
+            c\}$.
+          </li>
+          <li>
+            <strong>Train.</strong> Minimise the negative log-likelihood of the
+            logistic regression (the standard binary classification loss):
+            <div class="my-1 py-1 text-center">
+              $$\mathcal{L}(\theta, c) = -\mathbb{E}_{(\mathbf{v},t) \sim (V,T)}
+              \big[\log p(T = t \mid V = \mathbf{v})\big]$$
+            </div>
+          </li>
+          <li>
+            <strong>Result.</strong> At the optimum, $f_{\theta^*}\exp(c^*) =
+            p_d$ provided that $p_d(\mathbf{v}) = 0 \implies
+            p_\varepsilon(\mathbf{v}) > 0$. If $f_\theta$ is powerful enough
+            (e.g. a deep network), one can fix $c = 0$ and the model will
+            self-normalise.
+          </li>
+        </ol>
+
+        <p class="mt-6">
+          In short,
+          <span class="hl-c4"
+            >NCE turns an intractable density estimation problem into a
+            tractable binary classification problem</span
+          >. The noise distribution provides a reference against which the model
+          is compared, and the classifier learns to tell data from noise. As a
+          byproduct, the model converges to the true data density, including the
+          correct normalisation. This idea of "learning by comparison" is at the
+          heart of many modern self-supervised methods, most notably InfoNCE.
+        </p>
+      </section>
+
+      <!-- PyTorch implementation -->
+      <section class="mt-12 pt-6 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          NCE in PyTorch
+        </h2>
+        <p>
+          To make everything concrete, here is a minimal PyTorch implementation
+          of NCE. We estimate a 2D density where the true distribution is a
+          mixture of Gaussians. The model is a small MLP that outputs the
+          unnormalised log-density $\ln p_m^0(\mathbf{x};\alpha)$, plus a
+          learnable scalar $c$.
+        </p>
+
+        <!-- Gruvbox Light terminal code box -->
+        <div
+          class="my-8 rounded-xl overflow-hidden border border-[#d5c4a1] shadow-lg"
+        >
+          <!-- Title bar -->
+          <div class="bg-[#ebdbb2] px-4 py-2 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#cc241d]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#d79921]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#98971a]"></span>
+            <span class="ml-3 text-xs text-[#7c6f64] font-mono"
+              >nce_example.py</span
+            >
+          </div>
+          <!-- Code area (Gruvbox Light) -->
+          <pre
+            class="p-5 bg-[#fbf1c7] text-[#3c3836] text-sm font-mono leading-relaxed overflow-x-auto"
+          ><code><span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch</span>
+<span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch.nn</span> <span class="text-[#9d0006]">as</span> <span class="text-[#b57614]">nn</span>
+<span class="text-[#9d0006]">import</span> <span class="text-[#b57614]">torch.optim</span> <span class="text-[#9d0006]">as</span> <span class="text-[#b57614]">optim</span>
+
+
+<span class="text-[#928374]"># ── True distribution: mixture of 3 Gaussians in 2D ──────────────</span>
+
+<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">sample_data</span>(n):
+    <span class="text-[#79740e]">"""Sample from a mixture of three 2D Gaussians."""</span>
+    means = torch.tensor([[<span class="text-[#8f3f71]">-2.0</span>, <span class="text-[#8f3f71]">0.0</span>], [<span class="text-[#8f3f71]">2.0</span>, <span class="text-[#8f3f71]">0.0</span>], [<span class="text-[#8f3f71]">0.0</span>, <span class="text-[#8f3f71]">3.0</span>]])
+    k = torch.randint(<span class="text-[#8f3f71]">0</span>, <span class="text-[#8f3f71]">3</span>, (n,))
+    samples = means[k] + <span class="text-[#8f3f71]">0.5</span> * torch.randn(n, <span class="text-[#8f3f71]">2</span>)
+    <span class="text-[#9d0006]">return</span> samples
+
+
+<span class="text-[#928374]"># ── Noise distribution: standard 2D Gaussian ─────────────────────</span>
+
+noise_dist = torch.distributions.MultivariateNormal(
+    torch.zeros(<span class="text-[#8f3f71]">2</span>), torch.eye(<span class="text-[#8f3f71]">2</span>)
+)
+
+<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">sample_noise</span>(n):
+    <span class="text-[#9d0006]">return</span> noise_dist.sample((n,))
+
+<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">log_p_noise</span>(y):
+    <span class="text-[#9d0006]">return</span> noise_dist.log_prob(y)
+
+
+<span class="text-[#928374]"># ── Unnormalised model: MLP + learnable c ─────────────────────────</span>
+
+<span class="text-[#9d0006]">class</span> <span class="text-[#b57614]">NCEModel</span>(nn.Module):
+    <span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">__init__</span>(<span class="text-[#076678]">self</span>, hidden=<span class="text-[#8f3f71]">128</span>):
+        <span class="text-[#b57614]">super</span>().__init__()
+        <span class="text-[#076678]">self</span>.net = nn.Sequential(
+            nn.Linear(<span class="text-[#8f3f71]">2</span>, hidden),
+            nn.ReLU(),
+            nn.Linear(hidden, hidden),
+            nn.ReLU(),
+            nn.Linear(hidden, <span class="text-[#8f3f71]">1</span>),       <span class="text-[#928374]"># outputs ln p_m^0(x; alpha)</span>
+        )
+        <span class="text-[#076678]">self</span>.c = nn.Parameter(torch.zeros(<span class="text-[#8f3f71]">1</span>))  <span class="text-[#928374]"># log-normalisation constant</span>
+
+    <span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">log_pm</span>(<span class="text-[#076678]">self</span>, x):
+        <span class="text-[#79740e]">"""Compute ln p_m(x; theta) = ln p_m^0(x; alpha) + c."""</span>
+        <span class="text-[#9d0006]">return</span> <span class="text-[#076678]">self</span>.net(x).squeeze(<span class="text-[#8f3f71]">-1</span>) + <span class="text-[#076678]">self</span>.c
+
+
+<span class="text-[#928374]"># ── NCE objective ─────────────────────────────────────────────────</span>
+
+<span class="text-[#9d0006]">def</span> <span class="text-[#79740e]">nce_loss</span>(model, x_data, y_noise):
+    <span class="text-[#79740e]">"""
+    Compute -J_T(theta).
+    We minimise the negative objective (equivalent to maximising J_T).
+    """</span>
+    <span class="text-[#928374]"># Log-ratio G(u; theta) = ln p_m(u; theta) - ln p_n(u)</span>
+    G_data  = model.log_pm(x_data) - log_p_noise(x_data)
+    G_noise = model.log_pm(y_noise) - log_p_noise(y_noise)
+
+    <span class="text-[#928374]"># h(u; theta) = sigmoid(G(u; theta))</span>
+    <span class="text-[#928374]"># J_T = (1/2T) * sum[ ln h(x_t) + ln(1 - h(y_t)) ]</span>
+    <span class="text-[#928374]"># Using log-sigmoid for numerical stability:</span>
+    <span class="text-[#928374]">#   ln h(u)     = ln sigmoid(G)  = log_sigmoid(G)</span>
+    <span class="text-[#928374]">#   ln(1-h(u))  = ln sigmoid(-G) = log_sigmoid(-G)</span>
+    loss_data  = -torch.nn.functional.logsigmoid(G_data).mean()
+    loss_noise = -torch.nn.functional.logsigmoid(-G_noise).mean()
+
+    <span class="text-[#9d0006]">return</span> (loss_data + loss_noise) / <span class="text-[#8f3f71]">2</span>
+
+
+<span class="text-[#928374]"># ── Training loop ─────────────────────────────────────────────────</span>
+
+model = NCEModel()
+optimizer = optim.Adam(model.parameters(), lr=<span class="text-[#8f3f71]">1e-3</span>)
+T = <span class="text-[#8f3f71]">1024</span>  <span class="text-[#928374]"># samples per batch</span>
+
+<span class="text-[#9d0006]">for</span> step <span class="text-[#9d0006]">in</span> <span class="text-[#b57614]">range</span>(<span class="text-[#8f3f71]">5000</span>):
+    x = sample_data(T)
+    y = sample_noise(T)
+
+    loss = nce_loss(model, x, y)
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+    <span class="text-[#9d0006]">if</span> (step + <span class="text-[#8f3f71]">1</span>) % <span class="text-[#8f3f71]">1000</span> == <span class="text-[#8f3f71]">0</span>:
+        <span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">f"Step </span><span class="text-[#79740e]">{step+1:5d}</span><span class="text-[#79740e]"> | loss = </span><span class="text-[#79740e]">{loss.item():.4f}</span><span class="text-[#79740e]"> | c = </span><span class="text-[#79740e]">{model.c.item():.4f}</span><span class="text-[#79740e]">"</span>)
+
+
+<span class="text-[#928374]"># ── After training ────────────────────────────────────────────────</span>
+<span class="text-[#928374]"># model.log_pm(x) now approximates ln p_d(x)</span>
+<span class="text-[#928374]"># model.c has converged to approximately -ln Z(alpha)</span>
+
+<span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">f"\nLearned c = </span><span class="text-[#79740e]">{model.c.item():.4f}</span><span class="text-[#79740e]">"</span>)
+<span class="text-[#b57614]">print</span>(<span class="text-[#79740e]">"(If the model has self-normalised, c should be close to 0)"</span>)</code></pre>
+        </div>
+
+        <p>A few things to notice in the code:</p>
+        <ul class="mt-3 ml-6 space-y-3 list-disc text-[17px]">
+          <li>
+            The model outputs $\ln p_m^0(\mathbf{x};\alpha)$ (the raw
+            unnormalised log-density), and we add the learnable scalar
+            <code
+              class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono"
+              >self.c</code
+            >
+            to get $\ln p_m(\mathbf{x};\theta)$. This is the reparameterisation
+            from the paper.
+          </li>
+          <li>
+            The loss function computes $G = \ln p_m - \ln p_n$ for both data and
+            noise, then uses
+            <code
+              class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono"
+              >logsigmoid</code
+            >
+            for numerical stability (equivalent to $\ln h$ and $\ln(1 - h)$).
+          </li>
+          <li>
+            We minimise the <em>negative</em> objective, which is the standard
+            convention in PyTorch (minimise loss = maximise $J_T$).
+          </li>
+          <li>
+            The noise distribution is a simple standard Gaussian. We can
+            evaluate its log-density exactly via
+            <code
+              class="text-sm bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded font-mono"
+              >noise_dist.log_prob()</code
+            >, which is all NCE requires from the noise.
+          </li>
+        </ul>
+      </section>
+
+      <!-- References -->
+      <section
+        class="border-t border-gray-200 dark:border-gray-800 pt-12 mt-12"
+      >
+        <h2 class="text-2xl font-semibold text-ink dark:text-white mb-4">
+          References
+        </h2>
+        <ol
+          class="space-y-3 ml-4 list-decimal text-sm text-gray-600 dark:text-gray-400"
+        >
+          <li id="ref-gutmann2010">
+            Gutmann, M. &amp; Hyv&auml;rinen, A. (2010).
+            <em
+              >Noise-contrastive estimation: A new estimation principle for
+              unnormalized statistical models.</em
+            >
+            Proceedings of the 13th International Conference on Artificial
+            Intelligence and Statistics (AISTATS). JMLR: W&amp;CP 9.
+            <a
+              href="https://proceedings.mlr.press/v9/gutmann10a.html"
+              class="text-c3 hover:text-c2 transition-colors"
+              >link</a
+            >
+          </li>
+          <li id="ref-hinton2002">
+            Hinton, G. E. (2002).
+            <em
+              >Training products of experts by minimizing contrastive
+              divergence.</em
+            >
+            Neural Computation, 14(8), 1771&ndash;1800.
+            <a
+              href="https://www.cs.toronto.edu/~hinton/absps/tr00-004.pdf"
+              class="text-c3 hover:text-c2 transition-colors"
+              >link</a
+            >
+          </li>
+          <li id="ref-hyvarinen2005">
+            Hyv&auml;rinen, A. (2005).
+            <em
+              >Estimation of non-normalized statistical models by score
+              matching.</em
+            >
+            Journal of Machine Learning Research, 6, 695&ndash;709.
+            <a
+              href="https://www.jmlr.org/papers/volume6/hyvarinen05a/hyvarinen05a.pdf"
+              class="text-c3 hover:text-c2 transition-colors"
+              >link</a
+            >
+          </li>
+          <li id="ref-balestriero2023">
+            Balestriero, R., Ibrahim, M., Sobal, V., Morcos, A., Shekhar, S.,
+            Goldstein, T., Bordes, F., Bardes, A., Mialon, G., Tian, Y. et al.
+            (2023).
+            <em>A cookbook of self-supervised learning.</em>
+            arXiv preprint arXiv:2304.12210.
+            <a
+              href="https://arxiv.org/abs/2304.12210"
+              class="text-c3 hover:text-c2 transition-colors"
+              >link</a
+            >
+          </li>
+        </ol>
+      </section>
+
+      <!-- Navigation -->
+      <nav
+        class="mt-20 pt-8 border-t border-gray-200 dark:border-gray-800 flex justify-between text-sm"
+      >
+        <a href="intro.html" class="text-muted hover:text-c2 transition-colors"
+          >&larr; Introduction</a
+        >
+        <a
+          href="info_nce.html"
+          class="text-muted hover:text-c2 transition-colors"
+          >InfoNCE Loss &rarr;</a
+        >
+      </nav>
+    </article>
+  </body>
+</html>
